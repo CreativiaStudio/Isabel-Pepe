@@ -146,6 +146,8 @@ export async function GET(req: Request) {
           items,
           recoveryUrl,
           couponCode: 'NATALE30',
+          cartId: cart.id,
+          visitorId: cart.visitor_id || null,
         });
 
         if (mailRes.success) {
@@ -173,8 +175,11 @@ export async function GET(req: Request) {
                 cart_total: Number(cart.total_amount || 0) * 0.7,
                 coupon_code: 'NATALE30',
                 event_data: {
+                  tracking_id: (mailRes as any).trackingId || null,
                   abandoned_cart_id: cart.id,
+                  cart_id: cart.id,
                   email,
+                  email_type: 'abandoned_cart_7h',
                   coupon_code: 'NATALE30',
                   resend_id: mailRes.id || null,
                   items_count: items.length,

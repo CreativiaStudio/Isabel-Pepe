@@ -1,3 +1,11 @@
+import crypto from 'crypto';
+import {
+  buildClickTrackUrl,
+  buildOpenPixelUrl,
+  createEmailTrackingToken,
+  recordEmailTelemetryEvent,
+} from '@/lib/email-telemetry';
+
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.isabelpepe.com').replace(/\/$/, '');
 
 function getEmailConfig() {
@@ -32,18 +40,43 @@ function formatOrderShippingAddress(shippingAddress: any): string {
     .join(', ');
 }
 
+export interface EmailTrackingMeta {
+  trackingId?: string;
+  emailType: string;
+  cartId?: string | null;
+  orderId?: string | null;
+  visitorId?: string | null;
+  couponCode?: string | null;
+  skipTelemetry?: boolean;
+  pixelAlreadyEmbedded?: boolean;
+}
+
+function sanitizeResendTagValue(val: string): string {
+  return String(val || 'na').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128) || 'na';
+}
+
+function injectOpenPixelHtml(html: string, pixelUrl: string): string {
+  const pixelTag = `<img src="${escHtml(pixelUrl)}" alt="" width="1" height="1" style="display:block;width:1px;height:1px;border:0;outline:none;text-decoration:none;opacity:0;" />`;
+  if (/<\/body>/i.test(html)) {
+    return html.replace(/<\/body>/i, `${pixelTag}</body>`);
+  }
+  return `${html}${pixelTag}`;
+}
+
 async function sendEmail({
   to,
   subject,
   html,
   text,
+  tracking,
 }: {
   to: string | string[];
   subject: string;
   html: string;
   text?: string;
+  tracking?: EmailTrackingMeta;
 }) {
-  const { apiKey, senderEmail } = getEmailConfig();
+  const { apiKey, senderEmail, siteUrl } = getEmailConfig();
 
   if (!apiKey) {
     console.warn('⚠️ RESEND_API_KEY non configurata, email saltata.');
@@ -51,15 +84,57 @@ async function sendEmail({
   }
 
   try {
+    const recipientsList = Array.isArray(to) ? to : [to];
+    const singleRecipient = recipientsList.length === 1 ? recipientsList[0]?.trim() : null;
+    const enableTracking = Boolean(
+      !tracking?.skipTelemetry && singleRecipient && singleRecipient.includes('@')
+    );
+    const trackingId = enableTracking ? tracking?.trackingId || crypto.randomUUID() : undefined;
+
+    let finalHtml = html;
+    const tags: Array<{ name: string; value: string }> = [];
+
+    if (enableTracking && trackingId && singleRecipient) {
+      const emailType = tracking?.emailType || 'transactional';
+      if (!tracking?.pixelAlreadyEmbedded) {
+        const token = createEmailTrackingToken({
+          tid: trackingId,
+          e: singleRecipient,
+          t: emailType,
+          c: tracking?.cartId || undefined,
+          o: tracking?.orderId || undefined,
+          v: tracking?.visitorId || undefined,
+        });
+        finalHtml = injectOpenPixelHtml(finalHtml, buildOpenPixelUrl(token, siteUrl));
+      }
+
+      tags.push(
+        { name: 'tracking_id', value: sanitizeResendTagValue(trackingId) },
+        { name: 'email_type', value: sanitizeResendTagValue(emailType) }
+      );
+      if (tracking?.cartId) {
+        tags.push({ name: 'cart_id', value: sanitizeResendTagValue(tracking.cartId) });
+      }
+      if (tracking?.orderId) {
+        tags.push({ name: 'order_id', value: sanitizeResendTagValue(tracking.orderId) });
+      }
+      if (tracking?.couponCode) {
+        tags.push({ name: 'coupon_code', value: sanitizeResendTagValue(tracking.couponCode) });
+      }
+    }
+
     const payload: Record<string, any> = {
       from: senderEmail,
-      to: Array.isArray(to) ? to : [to],
+      to: recipientsList,
       subject,
-      html,
+      html: finalHtml,
     };
 
     if (text) {
       payload.text = text;
+    }
+    if (tags.length > 0) {
+      payload.tags = tags;
     }
 
     const res = await fetch('https://api.resend.com/emails', {
@@ -74,7 +149,22 @@ async function sendEmail({
     const data = await res.json();
     if (res.ok) {
       console.log('✅ Email inviata con successo via Resend:', data.id);
-      return { success: true, id: data.id, data };
+      if (enableTracking && trackingId && singleRecipient) {
+        await recordEmailTelemetryEvent({
+          eventName: 'email_sent',
+          trackingId,
+          resendId: data.id || null,
+          email: singleRecipient,
+          emailType: tracking?.emailType || 'transactional',
+          subject,
+          cartId: tracking?.cartId || null,
+          orderId: tracking?.orderId || null,
+          visitorId: tracking?.visitorId || null,
+          couponCode: tracking?.couponCode || null,
+          source: 'resend_send',
+        });
+      }
+      return { success: true, id: data.id, trackingId, data };
     } else {
       console.error('❌ Errore invio Resend:', data);
       return { success: false, error: data };
@@ -293,6 +383,11 @@ Pannello Ordini: ${siteUrl}/admin?tab=orders`;
     subject: `${prefix} #${shortOrderId} — €${totalFormatted} · ${displayName}`,
     html,
     text,
+    tracking: {
+      emailType: 'admin_order_notification',
+      orderId,
+      skipTelemetry: true,
+    },
   });
 }
 
@@ -478,6 +573,11 @@ export async function sendOrderConfirmationEmail({
     to: customerEmail,
     subject: `✨ Il tuo ordine è confermato, ${safeOrderName} — Isabel Pepe`,
     html,
+    tracking: {
+      emailType: 'order_confirmation',
+      orderId,
+      couponCode: appliedCoupon || null,
+    },
   });
 
   // Notifica immediata ad Admin (awaited insieme all'email cliente per evitare kill serverless su Vercel)
@@ -606,6 +706,10 @@ export async function sendShippingNotificationEmail({
     to: customerEmail,
     subject: `🚚 I tuoi gioielli sono in viaggio, ${customerName || 'cara cliente'} — Isabel Pepe`,
     html,
+    tracking: {
+      emailType: 'shipping_notification',
+      orderId,
+    },
   });
 }
 
@@ -886,6 +990,10 @@ export async function sendPrivilegeWelcomeEmail(
       subject,
       html,
       text,
+      tracking: {
+        emailType: 'privilege_welcome',
+        couponCode,
+      },
     });
   } catch (error: any) {
     console.error('❌ Eccezione durante sendPrivilegeWelcomeEmail:', error);
@@ -1411,6 +1519,9 @@ export async function sendSupportReplyEmail(
       subject: emailSubject,
       html,
       text,
+      tracking: {
+        emailType: 'support_reply',
+      },
     });
   } catch (error: any) {
     console.error('❌ Eccezione durante sendSupportReplyEmail:', error);
@@ -1433,12 +1544,14 @@ export function buildAbandonedCartEmailHtml({
   recoveryUrl,
   couponCode = 'NATALE30',
   assetBaseUrl,
+  openPixelUrl,
 }: {
   customerName?: string | null;
   items: AbandonedCartEmailItem[];
   recoveryUrl?: string;
   couponCode?: string;
   assetBaseUrl?: string;
+  openPixelUrl?: string;
 }): string {
   const { siteUrl } = getEmailConfig();
   const assetOrigin = (assetBaseUrl || siteUrl).replace(/\/$/, '');
@@ -1663,6 +1776,7 @@ export function buildAbandonedCartEmailHtml({
       </td>
     </tr>
   </table>
+${openPixelUrl ? `  <img src="${escHtml(openPixelUrl)}" alt="" width="1" height="1" style="display:block;width:1px;height:1px;border:0;outline:none;text-decoration:none;opacity:0;" />` : ''}
 </body>
 </html>`;
 }
@@ -1673,24 +1787,50 @@ export async function sendAbandonedCartEmail({
   items,
   recoveryUrl,
   couponCode = 'NATALE30',
+  cartId,
+  visitorId,
 }: {
   customerEmail: string;
   customerName?: string | null;
   items: AbandonedCartEmailItem[];
   recoveryUrl?: string;
   couponCode?: string;
+  cartId?: string | null;
+  visitorId?: string | null;
 }) {
+  const { siteUrl } = getEmailConfig();
+  const trackingId = crypto.randomUUID();
+  const rawCtaUrl = recoveryUrl || `${siteUrl}/shop?coupon=${encodeURIComponent(couponCode)}`;
+  const token = createEmailTrackingToken({
+    tid: trackingId,
+    e: customerEmail,
+    t: 'abandoned_cart_7h',
+    c: cartId || undefined,
+    v: visitorId || undefined,
+  });
+  const trackedCtaUrl = buildClickTrackUrl(token, rawCtaUrl, siteUrl);
+  const openPixelUrl = buildOpenPixelUrl(token, siteUrl);
+
   const html = buildAbandonedCartEmailHtml({
     customerName,
     items,
-    recoveryUrl,
+    recoveryUrl: trackedCtaUrl,
     couponCode,
+    openPixelUrl,
   });
 
   return await sendEmail({
     to: customerEmail,
     subject: 'Il tuo cofanetto Isabel Pepe + un ulteriore -10% riservato per Natale',
     html,
+    tracking: {
+      trackingId,
+      emailType: 'abandoned_cart_7h',
+      cartId: cartId || null,
+      visitorId: visitorId || null,
+      couponCode,
+      pixelAlreadyEmbedded: true,
+    },
   });
 }
 

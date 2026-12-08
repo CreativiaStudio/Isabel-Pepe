@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { markCartAsLost } from './actions_carts';
+import { aggregateEmailTelemetry, type AggregatedEmailRecord } from '@/lib/email-telemetry-shared';
 
 interface CartsTableProps {
   carts: any[];
@@ -74,23 +75,30 @@ export default function CartsTable({
     return map;
   }, [crmContacts]);
 
-  const recoveryEventByCartId = useMemo(() => {
-    const map = new Map<string, any>();
-    for (const ev of recoveryEmailEvents || []) {
-      const cid = ev?.event_data?.abandoned_cart_id;
-      if (cid && !map.has(String(cid))) map.set(String(cid), ev);
-    }
-    return map;
-  }, [recoveryEmailEvents]);
+  const emailTelemetryList = useMemo(
+    () => aggregateEmailTelemetry(recoveryEmailEvents || []),
+    [recoveryEmailEvents]
+  );
 
-  const recoveryEventByEmail = useMemo(() => {
-    const map = new Map<string, any>();
-    for (const ev of recoveryEmailEvents || []) {
-      const em = typeof ev?.event_data?.email === 'string' ? ev.event_data.email.trim().toLowerCase() : '';
-      if (em && !map.has(em)) map.set(em, ev);
+  const telemetryByCartId = useMemo(() => {
+    const map = new Map<string, AggregatedEmailRecord>();
+    for (const item of emailTelemetryList) {
+      if (item.cartId && !map.has(item.cartId)) {
+        map.set(item.cartId, item);
+      }
     }
     return map;
-  }, [recoveryEmailEvents]);
+  }, [emailTelemetryList]);
+
+  const telemetryByEmail = useMemo(() => {
+    const map = new Map<string, AggregatedEmailRecord>();
+    for (const item of emailTelemetryList) {
+      if (item.email && item.emailType === 'abandoned_cart_7h' && !map.has(item.email)) {
+        map.set(item.email, item);
+      }
+    }
+    return map;
+  }, [emailTelemetryList]);
 
   const formatPrice = (num: number) =>
     new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(num || 0);
@@ -135,17 +143,49 @@ export default function CartsTable({
 
   const renderAutomationStatus = (cart: any) => {
     const emailLower = (cart.email || '').trim().toLowerCase();
-    const recEv =
-      recoveryEventByCartId.get(String(cart.id)) || recoveryEventByEmail.get(emailLower) || null;
+    const recTelemetry =
+      telemetryByCartId.get(String(cart.id)) || telemetryByEmail.get(emailLower) || null;
 
     if (cart.status === 'recovery_sent') {
-      const sentAt = recEv?.created_at || cart.updated_at;
-      const resendId = recEv?.event_data?.resend_id;
+      const sentAt = recTelemetry?.sentAt || cart.updated_at;
+      const resendId = recTelemetry?.resendId;
       return (
-        <div className="space-y-1">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <CheckCircle2 className="w-3 h-3" /> Email Inviata
-          </span>
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <CheckCircle2 className="w-3 h-3" /> Email Inviata
+            </span>
+            {recTelemetry?.status === 'delivered' && (
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-emerald-100 text-emerald-800">
+                ✅ Consegnata
+              </span>
+            )}
+            {recTelemetry?.status === 'bounced' && (
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-red-50 text-red-700 border border-red-200">
+                ⚠️ Bounce
+              </span>
+            )}
+            {recTelemetry?.status === 'complained' && (
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-red-50 text-red-700 border border-red-200">
+                🚫 Spam
+              </span>
+            )}
+            {recTelemetry?.openedAt && (
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-[#FAF3F0] text-[#4A282D] border border-[#C8969A]">
+                👁️ Aperta{recTelemetry.openCount > 1 ? ` (${recTelemetry.openCount}×)` : ''}
+              </span>
+            )}
+            {recTelemetry?.clickedAt && (
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                🖱️ Cliccata{recTelemetry.clickCount > 1 ? ` (${recTelemetry.clickCount}×)` : ''}
+              </span>
+            )}
+            {recTelemetry?.landedAt && (
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                🎯 Tornata sul sito
+              </span>
+            )}
+          </div>
           <div className="text-[11px] text-gray-700 font-medium">
             Inviata: {formatItalianDateTime(sentAt)}
           </div>

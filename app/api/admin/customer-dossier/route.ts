@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { verifyAdminAuth } from '@/lib/auth-guard';
+import {
+  EMAIL_TELEMETRY_EVENT_NAMES,
+  aggregateEmailTelemetry,
+  cleanClickedPath,
+  getEmailTypeLabel,
+} from '@/lib/email-telemetry-shared';
 
 export const dynamic = 'force-dynamic';
 
@@ -223,10 +229,12 @@ export async function GET(req: Request) {
     supportMessages = mergeById(supportMessages);
 
     const visitorIdsArr = Array.from(visitorIdSet).filter(Boolean);
+    const primaryEmailFilter = Array.from(emailSet)[0] || '';
     const eventVisitorIds = Array.from(
       new Set([
         ...visitorIdsArr,
         ...carts.map((c) => `vid_${c.id}`),
+        ...(primaryEmailFilter ? [`email_${primaryEmailFilter}`] : []),
       ])
     ).filter(Boolean);
 
@@ -238,8 +246,8 @@ export async function GET(req: Request) {
       )
     ) as string[];
 
-    // Pass 2: Behavioral telemetry & product catalog
-    const [sessionsRes, pageViewsRes, eventsRes, consentsRes, productsRes] = await Promise.all([
+    // Pass 2: Behavioral telemetry, email telemetry & product catalog
+    const [sessionsRes, pageViewsRes, eventsRes, emailEventsRes, consentsRes, productsRes] = await Promise.all([
       visitorIdsArr.length > 0
         ? supabaseAdmin
             .from('analytics_sessions')
@@ -268,7 +276,18 @@ export async function GET(req: Request) {
             )
             .in('visitor_id', eventVisitorIds)
             .order('created_at', { ascending: false })
-            .limit(120)
+            .limit(150)
+        : Promise.resolve({ data: [] }),
+      primaryEmailFilter
+        ? supabaseAdmin
+            .from('analytics_events')
+            .select(
+              'id, session_id, visitor_id, event_name, path, product_id, product_name, product_slug, product_category, product_price, quantity, cart_total, coupon_code, order_id, event_data, created_at'
+            )
+            .in('event_name', [...EMAIL_TELEMETRY_EVENT_NAMES])
+            .filter('event_data->>email', 'eq', primaryEmailFilter)
+            .order('created_at', { ascending: false })
+            .limit(200)
         : Promise.resolve({ data: [] }),
       visitorIdsArr.length > 0 || consentIdsArr.length > 0
         ? supabaseAdmin
@@ -295,9 +314,14 @@ export async function GET(req: Request) {
 
     const sessions = (sessionsRes.data || []) as any[];
     const pageViews = (pageViewsRes.data || []) as any[];
-    const events = (eventsRes.data || []) as any[];
+    const events = mergeById([
+      ...((eventsRes.data || []) as any[]),
+      ...((emailEventsRes.data || []) as any[]),
+    ]).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     const consents = (consentsRes.data || []) as any[];
     const catalogProducts = (productsRes.data || []) as any[];
+
+    const trackedEmails = aggregateEmailTelemetry(events);
 
     // Build product lookup indexes
     const prodById = new Map<string, any>();
@@ -342,18 +366,26 @@ export async function GET(req: Request) {
         };
       });
 
-    const enrichedCarts = carts.map((c) => ({
-      ...c,
-      cart_items: enrichItems(c.cart_items),
-      planned_sync_2h_at:
-        c.status === 'abandoned' && c.marketing_consent
-          ? nextHourlyTick(c.last_active_at || c.created_at, 2)
-          : null,
-      planned_email_7h_at:
-        c.status === 'abandoned' && c.marketing_consent
-          ? nextHourlyTick(c.last_active_at || c.created_at, 7)
-          : null,
-    }));
+    const enrichedCarts = carts.map((c) => {
+      const matchedTelemetry =
+        trackedEmails.find((em) => em.cartId === String(c.id)) ||
+        (c.status === 'recovery_sent'
+          ? trackedEmails.find((em) => em.emailType === 'abandoned_cart_7h') || null
+          : null);
+      return {
+        ...c,
+        cart_items: enrichItems(c.cart_items),
+        planned_sync_2h_at:
+          c.status === 'abandoned' && c.marketing_consent
+            ? nextHourlyTick(c.last_active_at || c.created_at, 2)
+            : null,
+        planned_email_7h_at:
+          c.status === 'abandoned' && c.marketing_consent
+            ? nextHourlyTick(c.last_active_at || c.created_at, 7)
+            : null,
+        emailTelemetry: matchedTelemetry,
+      };
+    });
 
     const enrichedOrders = orders.map((o) => ({
       ...o,
@@ -544,41 +576,107 @@ export async function GET(req: Request) {
       return new Date(b.lastViewedAt).getTime() - new Date(a.lastViewedAt).getTime();
     });
 
-    // Build Email History
+    // Build Email History (Buonocore-style aggregated telemetry + legacy fallback)
     const emailHistory: Array<{
       id: string;
+      trackingId: string | null;
+      resendId: string | null;
+      emailType: string;
       type: string;
       subject: string;
       status: string;
       sentAt: string;
+      deliveredAt: string | null;
+      openedAt: string | null;
+      openCount: number;
+      isMppOpen: boolean;
+      clickedAt: string | null;
+      clickCount: number;
+      lastClickedUrl: string | null;
+      bouncedAt: string | null;
+      bounceReason: string | null;
+      complainedAt: string | null;
+      landedAt: string | null;
       detail?: string;
     }> = [];
-    const trackedCartEmailIds = new Set<string>();
 
-    for (const ev of events) {
-      if (ev.event_name === 'abandoned_cart_recovery_email') {
-        const cartId = ev.event_data?.abandoned_cart_id;
-        if (cartId) trackedCartEmailIds.add(String(cartId));
-        emailHistory.push({
-          id: ev.id,
-          type: 'Recupero Carrello (7h)',
-          subject:
-            ev.event_data?.subject ||
-            'Il tuo cofanetto Isabel Pepe + un ulteriore -10% riservato per Natale',
-          status: 'inviata',
-          sentAt: ev.created_at,
-          detail: `Coupon NATALE30${ev.event_data?.resend_id ? ` · ID ${String(ev.event_data.resend_id).slice(0, 8)}` : ''}`,
-        });
-      }
+    const trackedCartEmailIds = new Set<string>();
+    const trackedOrderIds = new Set<string>();
+    let hasTrackedPrivilege = false;
+    let hasTrackedSupportReply = false;
+
+    for (const em of trackedEmails) {
+      if (em.cartId) trackedCartEmailIds.add(String(em.cartId));
+      if (em.orderId) trackedOrderIds.add(String(em.orderId));
+      if (em.emailType === 'privilege_welcome') hasTrackedPrivilege = true;
+      if (em.emailType === 'support_reply') hasTrackedSupportReply = true;
+
+      emailHistory.push({
+        id: em.id,
+        trackingId: em.trackingId,
+        resendId: em.resendId,
+        emailType: em.emailType,
+        type: em.typeLabel,
+        subject: em.subject,
+        status: em.status,
+        sentAt: em.sentAt,
+        deliveredAt: em.deliveredAt,
+        openedAt: em.openedAt,
+        openCount: em.openCount,
+        isMppOpen: em.isMppOpen,
+        clickedAt: em.clickedAt,
+        clickCount: em.clickCount,
+        lastClickedUrl: em.lastClickedUrl,
+        bouncedAt: em.bouncedAt,
+        bounceReason: em.bounceReason,
+        complainedAt: em.complainedAt,
+        landedAt: em.landedAt,
+        detail: [
+          em.couponCode ? `Coupon ${em.couponCode}` : '',
+          em.resendId ? `ID ${em.resendId.slice(0, 8)}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ') || undefined,
+      });
     }
+
+    const pushFallbackEmail = (opts: {
+      id: string;
+      emailType: string;
+      subject: string;
+      sentAt: string;
+      detail?: string;
+    }) => {
+      emailHistory.push({
+        id: opts.id,
+        trackingId: null,
+        resendId: null,
+        emailType: opts.emailType,
+        type: getEmailTypeLabel(opts.emailType),
+        subject: opts.subject,
+        status: 'sent',
+        sentAt: opts.sentAt,
+        deliveredAt: null,
+        openedAt: null,
+        openCount: 0,
+        isMppOpen: false,
+        clickedAt: null,
+        clickCount: 0,
+        lastClickedUrl: null,
+        bouncedAt: null,
+        bounceReason: null,
+        complainedAt: null,
+        landedAt: null,
+        detail: opts.detail,
+      });
+    };
 
     for (const c of enrichedCarts) {
       if (c.status === 'recovery_sent' && !trackedCartEmailIds.has(String(c.id))) {
-        emailHistory.push({
+        pushFallbackEmail({
           id: `cart_email_${c.id}`,
-          type: 'Recupero Carrello (7h)',
+          emailType: 'abandoned_cart_7h',
           subject: 'Il tuo cofanetto Isabel Pepe + un ulteriore -10% riservato per Natale',
-          status: 'inviata',
           sentAt: c.updated_at || c.created_at,
           detail: 'Coupon NATALE30 (-30%)',
         });
@@ -586,20 +684,20 @@ export async function GET(req: Request) {
     }
 
     for (const o of enrichedOrders) {
-      emailHistory.push({
-        id: `ord_conf_${o.id}`,
-        type: 'Conferma Ordine',
-        subject: `Il tuo ordine è confermato #${String(o.id).slice(0, 8).toUpperCase()}`,
-        status: 'inviata',
-        sentAt: o.created_at,
-        detail: `€${Number(o.amount_total || 0).toFixed(2)}`,
-      });
-      if (o.shipped_at) {
-        emailHistory.push({
+      if (!trackedOrderIds.has(String(o.id))) {
+        pushFallbackEmail({
+          id: `ord_conf_${o.id}`,
+          emailType: 'order_confirmation',
+          subject: `Il tuo ordine è confermato #${String(o.id).slice(0, 8).toUpperCase()}`,
+          sentAt: o.created_at,
+          detail: `€${Number(o.amount_total || 0).toFixed(2)}`,
+        });
+      }
+      if (o.shipped_at && !trackedEmails.some((em) => em.orderId === String(o.id) && em.emailType === 'shipping_notification')) {
+        pushFallbackEmail({
           id: `ord_ship_${o.id}`,
-          type: 'Notifica Spedizione',
+          emailType: 'shipping_notification',
           subject: `I tuoi gioielli sono in viaggio (#${String(o.id).slice(0, 8).toUpperCase()})`,
-          status: 'inviata',
           sentAt: o.shipped_at,
           detail: o.tracking_code ? `Tracking: ${o.tracking_code}` : undefined,
         });
@@ -607,23 +705,23 @@ export async function GET(req: Request) {
     }
 
     for (const s of subscriptions) {
-      emailHistory.push({
-        id: `sub_${s.id}`,
-        type: 'Benvenuta Privilege Club',
-        subject: "Il tuo 10% di Benvenuto — L'Universo Isabel Pepe",
-        status: 'inviata',
-        sentAt: s.created_at,
-        detail: 'Coupon PRIVILEGE10',
-      });
+      if (!hasTrackedPrivilege) {
+        pushFallbackEmail({
+          id: `sub_${s.id}`,
+          emailType: 'privilege_welcome',
+          subject: "Il tuo 10% di Benvenuto — L'Universo Isabel Pepe",
+          sentAt: s.created_at,
+          detail: 'Coupon PRIVILEGE10',
+        });
+      }
     }
 
     for (const m of supportMessages) {
-      if (m.admin_reply && m.replied_at) {
-        emailHistory.push({
+      if (m.admin_reply && m.replied_at && !hasTrackedSupportReply) {
+        pushFallbackEmail({
           id: `sup_${m.id}`,
-          type: 'Risposta Concierge',
+          emailType: 'support_reply',
           subject: `Re: ${m.subject || 'Richiesta Concierge'}`,
-          status: 'inviata',
           sentAt: m.replied_at,
         });
       }
@@ -772,6 +870,76 @@ export async function GET(req: Request) {
           title: 'Email Recupero Automatica Inviata (7h)',
           description: `Inviata email con coupon ${ev.coupon_code || 'NATALE30'} via Resend`,
         });
+      } else if (ev.event_name === 'email_delivered') {
+        rawTimeline.push({
+          id: `tl_ev_${ev.id}`,
+          timestamp: ev.created_at,
+          icon: '✅',
+          tone: 'emerald',
+          title: 'Email Consegnata in Casella',
+          description: `${ev.event_data?.subject || getEmailTypeLabel(ev.event_data?.email_type)}`,
+        });
+      } else if (ev.event_name === 'email_delivery_delayed') {
+        rawTimeline.push({
+          id: `tl_ev_${ev.id}`,
+          timestamp: ev.created_at,
+          icon: '⏳',
+          tone: 'amber',
+          title: 'Consegna Email Ritardata',
+          description: 'Il server ricevente ha posticipato temporaneamente la consegna',
+        });
+      } else if (ev.event_name === 'email_opened') {
+        const ref = ev.event_data?.tracking_id || ev.event_data?.resend_id || ev.id;
+        rawTimeline.push({
+          id: `tl_ev_${ev.id}`,
+          timestamp: ev.created_at,
+          icon: '👁️',
+          tone: 'gold',
+          title: ev.event_data?.is_mpp_open ? 'Email Aperta (Apple Mail Proxy)' : 'Email Aperta dalla Cliente',
+          description: `${ev.event_data?.subject || getEmailTypeLabel(ev.event_data?.email_type)}`,
+          path: `/email/open/${ref}`,
+          _dedupKey: `email_open:${ref}`,
+        });
+      } else if (ev.event_name === 'email_clicked') {
+        const ref = ev.event_data?.tracking_id || ev.event_data?.resend_id || ev.id;
+        const cleanDest = cleanClickedPath(ev.event_data?.clicked_url) || '/shop';
+        rawTimeline.push({
+          id: `tl_ev_${ev.id}`,
+          timestamp: ev.created_at,
+          icon: '🖱️',
+          tone: 'navy',
+          title: "Click nell'Email — Ritorno al Sito",
+          description: `Ha cliccato il pulsante nell'email verso ${cleanDest}`,
+          path: `/email/click/${ref}`,
+          _dedupKey: `email_click:${ref}`,
+        });
+      } else if (ev.event_name === 'recovery_link_landed') {
+        rawTimeline.push({
+          id: `tl_ev_${ev.id}`,
+          timestamp: ev.created_at,
+          icon: '🎯',
+          tone: 'emerald',
+          title: 'Ritornata sul Sito dal Link Recupero',
+          description: 'Carrello ripristinato automaticamente con sconto NATALE30',
+        });
+      } else if (ev.event_name === 'email_bounced') {
+        rawTimeline.push({
+          id: `tl_ev_${ev.id}`,
+          timestamp: ev.created_at,
+          icon: '⚠️',
+          tone: 'amber',
+          title: 'Email Non Consegnata (Bounce)',
+          description: ev.event_data?.bounce_reason || 'Indirizzo email non raggiungibile',
+        });
+      } else if (ev.event_name === 'email_complained') {
+        rawTimeline.push({
+          id: `tl_ev_${ev.id}`,
+          timestamp: ev.created_at,
+          icon: '🚫',
+          tone: 'amber',
+          title: 'Segnalazione Spam Email',
+          description: 'La destinataria ha contrassegnato il messaggio come spam',
+        });
       }
     }
 
@@ -858,6 +1026,8 @@ export async function GET(req: Request) {
     const hasCart = enrichedCarts.length > 0 || sessions.some((s) => s.added_to_cart);
     const hasCheckout = sessions.some((s) => s.started_checkout) || enrichedOrders.length > 0;
     const hasOrder = enrichedOrders.length > 0;
+    const hasEmailOpened = trackedEmails.some((e) => Boolean(e.openedAt));
+    const hasEmailClicked = trackedEmails.some((e) => Boolean(e.clickedAt || e.landedAt));
 
     const interestScore = Math.min(
       100,
@@ -867,7 +1037,9 @@ export async function GET(req: Request) {
           (hasCart ? 25 : 0) +
           (hasCheckout ? 15 : 0) +
           (hasOrder ? 25 : 0) +
-          (marketingConsent ? 10 : 0)
+          (marketingConsent ? 10 : 0) +
+          (hasEmailOpened ? 5 : 0) +
+          (hasEmailClicked ? 10 : 0)
       )
     );
 
@@ -919,6 +1091,7 @@ export async function GET(req: Request) {
       identities,
       subscriptions,
       supportMessages,
+      resendWebhookConfigured: Boolean(process.env.RESEND_WEBHOOK_SECRET),
     });
   } catch (error: any) {
     console.error('Customer Dossier GET error:', error);
