@@ -4,6 +4,7 @@ import Stripe from 'stripe';
 import { supabaseAdmin } from '@/lib/supabase';
 import { stripe } from '@/lib/stripe';
 import { sendOrderConfirmationEmail } from '@/lib/email';
+import { enrichOrderItemsWithImages } from '@/lib/order-items';
 import { incrementDailyMetric } from '@/lib/analytics';
 import { sendMetaCapiEvent } from '@/lib/meta-capi';
 
@@ -68,6 +69,7 @@ export async function POST(req: Request) {
           price: ((li.amount_total || 0) / 100) / Math.max(1, li.quantity || 1),
         }));
       }
+      items = await enrichOrderItemsWithImages(items);
       const visitorId = metadata.visitor_id || null;
       const analyticsSessionId = metadata.session_id || null;
       const nowIso = new Date().toISOString();
@@ -212,12 +214,19 @@ export async function POST(req: Request) {
         }
       }
 
-      // 1. Recupero Carrello (se presente)
+      // 1. Recupero Carrello (per ID metadata o email cliente, inclusi carrelli in recovery_sent)
       if (metadata.abandoned_cart_id) {
         await supabaseAdmin
           .from('abandoned_carts')
           .update({ status: 'recovered', updated_at: nowIso })
           .eq('id', metadata.abandoned_cart_id);
+      }
+      if (customerEmail) {
+        await supabaseAdmin
+          .from('abandoned_carts')
+          .update({ status: 'recovered', updated_at: nowIso })
+          .eq('email', customerEmail.toLowerCase().trim())
+          .in('status', ['abandoned', 'recovery_sent']);
       }
 
       // 2. Auto-creazione Silenziosa Account Utente & Profilo in DB

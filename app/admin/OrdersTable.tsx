@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { ShoppingCart, Search, Eye, ExternalLink } from 'lucide-react';
+import { ShoppingCart, Search, Eye, ExternalLink, UserRound } from 'lucide-react';
 import { updateOrderStatus } from './actions_orders';
 
 interface OrdersTableProps {
   orders: any[];
+  onOpenCustomerDossier?: (target: { email?: string | null; visitorId?: string | null; name?: string | null }) => void;
 }
 
-export default function OrdersTable({ orders }: OrdersTableProps) {
+export default function OrdersTable({ orders, onOpenCustomerDossier }: OrdersTableProps) {
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
@@ -95,8 +96,30 @@ export default function OrdersTable({ orders }: OrdersTableProps) {
                   <tr className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4 text-gray-500">{formatDate(order.created_at)}</td>
                     <td className="px-6 py-4">
-                      <div className="font-medium text-gray-900">{order.customer_name}</div>
-                      <div className="text-xs text-gray-500">{order.customer_email}</div>
+                      {onOpenCustomerDossier && order.customer_email ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenCustomerDossier({
+                              email: order.customer_email,
+                              name: order.customer_name || null,
+                            })
+                          }
+                          className="text-left group cursor-pointer"
+                        >
+                          <div className="font-medium text-gray-900 group-hover:text-[#8A5E58] transition-colors">
+                            {order.customer_name}
+                          </div>
+                          <div className="text-xs text-gray-500 group-hover:underline">
+                            {order.customer_email}
+                          </div>
+                        </button>
+                      ) : (
+                        <>
+                          <div className="font-medium text-gray-900">{order.customer_name}</div>
+                          <div className="text-xs text-gray-500">{order.customer_email}</div>
+                        </>
+                      )}
                     </td>
                     <td className="px-6 py-4 font-serif text-base">{formatPrice(Number(order.amount_total))}</td>
                     <td className="px-6 py-4">
@@ -117,10 +140,24 @@ export default function OrdersTable({ orders }: OrdersTableProps) {
                         <option value="delivered">Consegnato</option>
                       </select>
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-6 py-4 text-right space-x-2">
+                      {onOpenCustomerDossier && order.customer_email && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenCustomerDossier({
+                              email: order.customer_email,
+                              name: order.customer_name || null,
+                            })
+                          }
+                          className="text-[10px] font-sans uppercase tracking-[0.15em] text-[#8A5E58] hover:text-[#1A1A1A] transition-colors inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <UserRound className="w-3 h-3" /> Scheda
+                        </button>
+                      )}
                       <button 
                         onClick={() => setExpandedOrderId(expandedOrderId === order.id ? null : order.id)}
-                        className="text-[10px] font-sans uppercase tracking-[0.2em] text-[#C0A09A] hover:text-[#1A1A1A] transition-colors inline-flex items-center gap-1"
+                        className="text-[10px] font-sans uppercase tracking-[0.2em] text-[#C0A09A] hover:text-[#1A1A1A] transition-colors inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Eye className="w-3 h-3" /> Dettagli
                       </button>
@@ -136,9 +173,18 @@ export default function OrdersTable({ orders }: OrdersTableProps) {
                             <h4 className="font-serif text-sm tracking-widest uppercase mb-4 text-[#C0A09A]">Articoli Acquistati</h4>
                             <div className="space-y-3">
                               {order.items && order.items.map((item: any, idx: number) => (
-                                <div key={idx} className="flex justify-between text-sm">
-                                  <span>{item.quantity}x {item.name}</span>
-                                  <span className="font-serif">{formatPrice(item.price * item.quantity)}</span>
+                                <div key={idx} className="flex items-center justify-between gap-3 text-sm">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    {item.image && typeof item.image === 'string' && (/^https?:\/\//i.test(item.image) || item.image.startsWith('/')) && (
+                                      <img
+                                        src={item.image}
+                                        alt={item.name || 'Gioiello'}
+                                        className="w-10 h-12 object-cover rounded-sm border border-[#EADFD9] bg-[#FAF8F6] shrink-0"
+                                      />
+                                    )}
+                                    <span className="truncate">{item.quantity || 1}x {item.name}</span>
+                                  </div>
+                                  <span className="font-serif shrink-0">{formatPrice(Number(item.price || 0) * Number(item.quantity || 1))}</span>
                                 </div>
                               ))}
                             </div>

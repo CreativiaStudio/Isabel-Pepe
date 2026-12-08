@@ -28,6 +28,7 @@ interface AnalyticsDashboardProps {
   products?: any[];
   orders?: any[];
   carts?: any[];
+  onOpenCustomerDossier?: (target: { email?: string | null; visitorId?: string | null; name?: string | null }) => void;
 }
 
 export default function AnalyticsDashboard({
@@ -37,6 +38,7 @@ export default function AnalyticsDashboard({
   products = [],
   orders = [],
   carts = [],
+  onOpenCustomerDossier,
 }: AnalyticsDashboardProps) {
   // 1. Time Filter State
   const [timeRange, setTimeRange] = useState<DateRangeKey>('7d');
@@ -377,6 +379,7 @@ export default function AnalyticsDashboard({
           setStreamPage(1);
         }}
         onIdentityUpdated={handleIdentityUpdated}
+        onOpenCustomerDossier={onOpenCustomerDossier}
         isLoading={isStreamLoading}
       />
 

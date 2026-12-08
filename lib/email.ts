@@ -130,21 +130,30 @@ export async function sendAdminOrderNotificationEmail({
     ? ['sviluppo@creativiastudio.com']
     : ['sviluppo@creativiastudio.com', 'info@isabelpepe.com'];
 
+  const fallbackProductImg = `${siteUrl}/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg`;
   const itemsList = Array.isArray(items) && items.length > 0 ? items : [];
   const itemsRowsHtml = itemsList.length > 0
     ? itemsList
         .map((item) => {
           const qty = Math.max(1, Number(item.quantity || 1));
           const rowTotal = (Number(item.price || 0) * qty).toFixed(2);
+          const itemLabel = escHtml(item.name || 'Gioiello Isabel Pepe');
+          const imgUrl =
+            item.image && /^https?:\/\//i.test(item.image.trim())
+              ? item.image.trim()
+              : fallbackProductImg;
           return `
             <tr>
-              <td style="padding: 10px 0; border-bottom: 1px solid #F0EAE6; font-size: 13px; color: #1A1A1A;">
-                <strong>${escHtml(item.name || 'Gioiello Isabel Pepe')}</strong>
+              <td width="64" valign="middle" style="padding: 10px 10px 10px 0; border-bottom: 1px solid #F0EAE6;">
+                <img src="${escHtml(imgUrl)}" alt="${itemLabel}" width="54" height="64" style="display: block; width: 54px; height: 64px; object-fit: cover; border-radius: 3px; border: 1px solid #EADFD9; background-color: #FAF8F6;" />
               </td>
-              <td style="padding: 10px 8px; border-bottom: 1px solid #F0EAE6; font-size: 12px; color: #555555; text-align: center;">
+              <td valign="middle" style="padding: 10px 0; border-bottom: 1px solid #F0EAE6; font-size: 13px; color: #1A1A1A;">
+                <strong>${itemLabel}</strong>
+              </td>
+              <td valign="middle" style="padding: 10px 8px; border-bottom: 1px solid #F0EAE6; font-size: 12px; color: #555555; text-align: center; white-space: nowrap;">
                 x${qty}
               </td>
-              <td style="padding: 10px 0; border-bottom: 1px solid #F0EAE6; font-size: 13px; color: #1A1A1A; font-weight: 600; text-align: right;">
+              <td valign="middle" style="padding: 10px 0; border-bottom: 1px solid #F0EAE6; font-size: 13px; color: #1A1A1A; font-weight: 600; text-align: right; white-space: nowrap;">
                 €${rowTotal}
               </td>
             </tr>
@@ -153,7 +162,7 @@ export async function sendAdminOrderNotificationEmail({
         .join('')
     : `
       <tr>
-        <td colspan="3" style="padding: 10px 0; border-bottom: 1px solid #F0EAE6; font-size: 12px; color: #666666;">
+        <td colspan="4" style="padding: 10px 0; border-bottom: 1px solid #F0EAE6; font-size: 12px; color: #666666;">
           Dettaglio articoli disponibile nel Pannello Ordini Admin.
         </td>
       </tr>
@@ -172,16 +181,26 @@ export async function sendAdminOrderNotificationEmail({
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
   <title>${isDemo ? 'DEMO ' : ''}Nuovo Ordine #${escHtml(shortOrderId)} — Isabel Pepe</title>
+  <style type="text/css">
+    @media (prefers-color-scheme: dark) {
+      .ip-logo-area { background-color: #FFFFFF !important; background-image: linear-gradient(#FFFFFF, #FFFFFF) !important; }
+    }
+    [data-ogsc] .ip-logo-area { background-color: #FFFFFF !important; background-image: linear-gradient(#FFFFFF, #FFFFFF) !important; }
+  </style>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #FAF8F6; margin: 0; padding: 32px 14px; color: #1A1A1A;">
   <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; background-color: #FFFFFF; border: 1px solid #EADFD9; border-radius: 4px;">
     <tr>
       <td style="padding: 32px 28px;">
         ${demoBannerHtml}
-        <div style="text-align: center; margin-bottom: 22px;">
-          <img src="${logoUrl}" alt="Isabel Pepe" width="150" style="display: block; margin: 0 auto 10px auto; width: 150px; max-width: 150px; height: auto;" />
-          <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.25em; color: #8A5E58; font-weight: 700; margin: 0;">
+        <div class="ip-logo-area" style="text-align: center; margin-bottom: 22px; background-color: #FFFFFF; background-image: linear-gradient(#FFFFFF, #FFFFFF); padding: 10px 14px; border-radius: 4px;">
+          <div style="display: inline-block; background-color: #FFFFFF; background-image: linear-gradient(#FFFFFF, #FFFFFF); padding: 6px 14px; border-radius: 4px;">
+            <img src="${logoUrl}" alt="Isabel Pepe" width="150" style="display: block; margin: 0 auto 6px auto; width: 150px; max-width: 150px; height: auto;" />
+          </div>
+          <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.25em; color: #8A5E58; font-weight: 700; margin: 4px 0 0 0;">
             ${isDemo ? 'Demo Notifica Admin Ordini' : 'Notifica Immediata Nuovo Ordine'}
           </p>
         </div>
@@ -227,10 +246,10 @@ export async function sendAdminOrderNotificationEmail({
         <table width="100%" border="0" cellpadding="0" cellspacing="0" style="border-top: 1px solid #EADFD9; margin-bottom: 24px;">
           ${itemsRowsHtml}
           <tr>
-            <td colspan="2" style="padding: 12px 0 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700; color: #1A1A1A;">
+            <td colspan="3" style="padding: 12px 0 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700; color: #1A1A1A;">
               Totale Incassato (Stripe)
             </td>
-            <td style="padding: 12px 0 0 0; text-align: right; font-family: 'Times New Roman', Times, serif; font-size: 18px; font-weight: 700; color: #1A1A1A;">
+            <td style="padding: 12px 0 0 0; text-align: right; font-family: 'Times New Roman', Times, serif; font-size: 18px; font-weight: 700; color: #1A1A1A; white-space: nowrap;">
               €${totalFormatted}
             </td>
           </tr>
@@ -277,64 +296,93 @@ Pannello Ordini: ${siteUrl}/admin?tab=orders`;
   });
 }
 
-export async function sendOrderConfirmationEmail({
-  customerEmail,
+export function buildOrderConfirmationEmailHtml({
   customerName,
-  customerPhone,
   orderId,
   amountTotal,
   items,
   shippingAddress,
-  appliedCoupon,
+  isDemo = false,
 }: {
-  customerEmail: string;
-  customerName: string;
-  customerPhone?: string | null;
+  customerName?: string | null;
   orderId: string;
   amountTotal: number;
   items: Array<{ name: string; price: number; quantity: number; image?: string }>;
   shippingAddress?: any;
-  appliedCoupon?: string | null;
-}) {
-  const shortOrderId = orderId.substring(0, 8).toUpperCase();
+  isDemo?: boolean;
+}): string {
+  const { siteUrl } = getEmailConfig();
+  const logoUrl = `${siteUrl}/Brand/logo-email-rose-gold.png`;
+  const fallbackProductImg = `${siteUrl}/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg`;
+  const shortOrderId = (orderId || 'ORDINE').substring(0, 8).toUpperCase();
   const formattedAddress = escHtml(formatOrderShippingAddress(shippingAddress));
 
-  const itemsHtml = (items || []).map((item) => `
+  const itemsHtml = (items || []).map((item) => {
+    const qty = Math.max(1, Number(item.quantity || 1));
+    const itemName = escHtml(item.name || 'Gioiello Isabel Pepe');
+    const imgUrl =
+      item.image && /^https?:\/\//i.test(item.image.trim())
+        ? item.image.trim()
+        : fallbackProductImg;
+    return `
     <tr>
-      <td style="padding: 12px 0; border-bottom: 1px solid #F0EAE6;">
-        <span style="font-family: 'Times New Roman', Times, serif; font-size: 14px; font-weight: 600; color: #1A1A1A; display: block;">
-          ${escHtml(item.name)}
-        </span>
-        <span style="font-size: 11px; color: #777777;">Quantità: ${item.quantity}</span>
+      <td width="64" valign="middle" style="padding: 12px 12px 12px 0; border-bottom: 1px solid #F0EAE6;">
+        <img src="${escHtml(imgUrl)}" alt="${itemName}" width="54" height="64" style="display: block; width: 54px; height: 64px; object-fit: cover; border-radius: 3px; border: 1px solid #EADFD9; background-color: #FAF8F6;" />
       </td>
-      <td style="padding: 12px 0; border-bottom: 1px solid #F0EAE6; text-align: right; font-family: 'Times New Roman', Times, serif; font-size: 15px; color: #1A1A1A; font-weight: 600;">
-        €${((item.price || 0) * (item.quantity || 1)).toFixed(2)}
+      <td valign="middle" style="padding: 12px 0; border-bottom: 1px solid #F0EAE6;">
+        <span style="font-family: 'Times New Roman', Times, serif; font-size: 14px; font-weight: 600; color: #1A1A1A; display: block;">
+          ${itemName}
+        </span>
+        <span style="font-size: 11px; color: #777777;">Quantità: ${qty}</span>
+      </td>
+      <td valign="middle" style="padding: 12px 0; border-bottom: 1px solid #F0EAE6; text-align: right; font-family: 'Times New Roman', Times, serif; font-size: 15px; color: #1A1A1A; font-weight: 600; white-space: nowrap;">
+        €${(Number(item.price || 0) * qty).toFixed(2)}
       </td>
     </tr>
-  `).join('');
+  `;
+  }).join('');
 
-  const html = `<!DOCTYPE html>
+  const demoBannerHtml = isDemo
+    ? `
+      <div style="background-color: #FFF8EB; border: 1px solid #E6C78B; color: #7A5410; padding: 10px 14px; border-radius: 3px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; text-align: center; margin-bottom: 20px;">
+        EMAIL DEMO — Anteprima Conferma Ordine Cliente (Nessun ordine o addebito reale)
+      </div>
+    `
+    : '';
+
+  return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Conferma Ordine Isabel Pepe</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>${isDemo ? 'DEMO ' : ''}Conferma Ordine Isabel Pepe</title>
+  <style type="text/css">
+    @media (prefers-color-scheme: dark) {
+      .ip-logo-area { background-color: #FFFFFF !important; background-image: linear-gradient(#FFFFFF, #FFFFFF) !important; }
+    }
+    [data-ogsc] .ip-logo-area { background-color: #FFFFFF !important; background-image: linear-gradient(#FFFFFF, #FFFFFF) !important; }
+  </style>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #FAF8F6; margin: 0; padding: 40px 15px; color: #1A1A1A;">
   <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 580px; background-color: #FFFFFF; border: 1px solid #EADFD9; border-radius: 4px; box-shadow: 0 4px 15px rgba(0,0,0,0.03);">
     <tr>
       <td style="padding: 40px 30px; text-align: center;">
-        
-        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.3em; color: #8A5E58; font-weight: 600; margin: 0 0 10px 0;">
-          Atelier Privato
-        </p>
-        <h1 style="font-family: 'Times New Roman', Times, serif; font-size: 28px; letter-spacing: 0.25em; text-transform: uppercase; color: #C0A09A; margin: 0 0 20px 0; font-weight: bold;">
-          ISABEL PEPE
-        </h1>
+
+        ${demoBannerHtml}
+        <div class="ip-logo-area" style="background-color: #FFFFFF; background-image: linear-gradient(#FFFFFF, #FFFFFF); padding: 8px 14px; border-radius: 4px; margin-bottom: 14px;">
+          <div style="display: inline-block; background-color: #FFFFFF; background-image: linear-gradient(#FFFFFF, #FFFFFF); padding: 4px 12px; border-radius: 4px;">
+            <img src="${logoUrl}" alt="Isabel Pepe" width="150" style="display: block; margin: 0 auto 6px auto; width: 150px; max-width: 150px; height: auto;" />
+          </div>
+          <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.3em; color: #8A5E58; font-weight: 600; margin: 4px 0 0 0;">
+            Atelier Privato
+          </p>
+        </div>
         <div style="height: 1px; width: 60px; background-color: #C0A09A; margin: 0 auto 25px auto;"></div>
 
         <h2 style="font-family: 'Times New Roman', Times, serif; font-size: 22px; letter-spacing: 0.05em; color: #1A1A1A; margin: 0 0 15px 0; font-weight: normal;">
-          Ordine Confermato #${shortOrderId}
+          Ordine Confermato #${escHtml(shortOrderId)}
         </h2>
         <p style="font-size: 14px; line-height: 1.6; color: #555555; margin: 0 0 25px 0;">
           Gentile <strong>${escHtml(customerName || 'Cliente')}</strong>, grazie per aver scelto Isabel Pepe. Abbiamo ricevuto il tuo ordine e i nostri maestri artigiani stanno già preparando i tuoi gioielli con la massima cura.
@@ -344,7 +392,7 @@ export async function sendOrderConfirmationEmail({
         <table width="100%" border="0" cellpadding="0" cellspacing="0" style="text-align: left; margin-bottom: 25px; border-top: 1px solid #F0EAE6;">
           ${itemsHtml}
           <tr>
-            <td style="padding: 14px 0 6px 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #777777;">
+            <td colspan="2" style="padding: 14px 0 6px 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #777777;">
               Spedizione Express 48h (Assicurata)
             </td>
             <td style="padding: 14px 0 6px 0; text-align: right; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #16a34a; font-weight: bold;">
@@ -352,11 +400,11 @@ export async function sendOrderConfirmationEmail({
             </td>
           </tr>
           <tr>
-            <td style="padding: 8px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.15em; font-weight: bold; color: #1A1A1A;">
+            <td colspan="2" style="padding: 8px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.15em; font-weight: bold; color: #1A1A1A;">
               Totale Pagato
             </td>
-            <td style="padding: 8px 0; text-align: right; font-family: 'Times New Roman', Times, serif; font-size: 22px; font-weight: bold; color: #1A1A1A;">
-              €${amountTotal.toFixed(2)}
+            <td style="padding: 8px 0; text-align: right; font-family: 'Times New Roman', Times, serif; font-size: 22px; font-weight: bold; color: #1A1A1A; white-space: nowrap;">
+              €${Number(amountTotal || 0).toFixed(2)}
             </td>
           </tr>
         </table>
@@ -374,7 +422,7 @@ export async function sendOrderConfirmationEmail({
         <table align="center" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto 30px auto;">
           <tr>
             <td align="center" style="border-radius: 2px; background-color: #1A1A1A;">
-              <a href="${SITE_URL}/account" target="_blank" style="display: inline-block; padding: 16px 36px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 600; color: #FFFFFF; text-decoration: none; border-radius: 2px;">
+              <a href="${siteUrl}/account" target="_blank" style="display: inline-block; padding: 16px 36px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 600; color: #FFFFFF; text-decoration: none; border-radius: 2px;">
                 Visualizza lo Stato dell'Ordine &rarr;
               </a>
             </td>
@@ -395,6 +443,35 @@ export async function sendOrderConfirmationEmail({
   </table>
 </body>
 </html>`;
+}
+
+export async function sendOrderConfirmationEmail({
+  customerEmail,
+  customerName,
+  customerPhone,
+  orderId,
+  amountTotal,
+  items,
+  shippingAddress,
+  appliedCoupon,
+}: {
+  customerEmail: string;
+  customerName: string;
+  customerPhone?: string | null;
+  orderId: string;
+  amountTotal: number;
+  items: Array<{ name: string; price: number; quantity: number; image?: string }>;
+  shippingAddress?: any;
+  appliedCoupon?: string | null;
+}) {
+  const html = buildOrderConfirmationEmailHtml({
+    customerName,
+    orderId,
+    amountTotal,
+    items,
+    shippingAddress,
+    isDemo: false,
+  });
 
   const safeOrderName = (customerName || '').trim() || 'cara cliente';
   const customerSendPromise = sendEmail({
