@@ -15,8 +15,11 @@ export default function ChristmasPromoBar() {
   };
 
   return (
-    <div className="bg-[#4A282D] text-[#FAF6F4] text-[10px] sm:text-[11px] tracking-[0.14em] uppercase py-2.5 px-4 text-center flex items-center justify-center gap-2.5 flex-wrap border-b border-[#C8969A]/30">
-      <span className="font-medium">
+    <div className="bg-[#4A282D] text-[#FAF6F4] text-[10px] sm:text-[11px] tracking-[0.1em] sm:tracking-[0.14em] uppercase py-2 sm:py-2.5 px-3 sm:px-4 text-center flex items-center justify-center gap-2 sm:gap-2.5 whitespace-nowrap overflow-hidden border-b border-[#C8969A]/30">
+      <span className="font-medium sm:hidden">
+        Natale · <strong className="text-[#E7C6C8]">-20%</strong> · Codice
+      </span>
+      <span className="font-medium hidden sm:inline">
         Natale in Atelier · <strong className="text-[#E7C6C8]">-20%</strong> su tutta la collezione con il codice
       </span>
       <button
