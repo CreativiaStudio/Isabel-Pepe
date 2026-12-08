@@ -28,6 +28,14 @@ const defaultFaqs: FaqItem[] = [
   {
     question: "I gioielli sono resistenti all'acqua e anallergici?",
     answer: "Sì, tutti i nostri gioielli hanno una base in 100% Argento Sterling 925 anallergico e nichel-free. Per le versioni dorate utilizziamo una placcatura in Oro 18K da 1 Micron (fino a 20 volte più spessa della comune bigiotteria), mentre per le versioni silver utilizziamo una finitura a specchio in Rodio Puro. Il tutto è sigillato dallo scudo invisibile E-Coating, un nano-trattamento molecolare trasparente che protegge il metallo da acqua, sudore e ossidazione."
+  },
+  {
+    question: "Quali gioielli Isabel Pepe sono più consigliati come regalo di Natale per una donna?",
+    answer: "Per un regalo di Natale elegante e senza tempo, le nostre creazioni più scelte sono i punti luce e gli anelli solitari in Moissanite certificata GRA VVS1 D-Color, gli orecchini a goccia e le collane sottili in Argento Sterling 925 placcato Oro 18K. Ogni modello unisce design Old Money e luminosità da alta gioielleria."
+  },
+  {
+    question: "Il regalo di Natale arriva già pronto da donare e in tempo per le feste?",
+    answer: "Sì, ogni ordine viene spedito con corriere espresso gratuito in 48 ore lavorative in tutta Italia e arriva già all'interno del Cofanetto Luxury Isabel Pepe, completo di astuccio rigido, panno in microfibra e certificato di autenticità GRA per le creazioni con Moissanite."
   }
 ];
 
