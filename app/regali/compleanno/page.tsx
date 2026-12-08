@@ -278,7 +278,7 @@ export default async function RegaliCompleannoPage() {
             Scegli il Regalo in Base alla Tua Fascia
           </h2>
           <p className="font-sans text-xs sm:text-sm text-gray-500 max-w-xl mx-auto font-light leading-relaxed">
-            Dal pensiero raffinato alla parure da sogno: tutto il prestigio dell'alta gioielleria a prezzi accessibili.
+            Dal pensiero raffinato alla parure da sogno: tutto lo stile Isabel Pepe demi-fine a prezzi accessibili.
           </p>
         </div>
 

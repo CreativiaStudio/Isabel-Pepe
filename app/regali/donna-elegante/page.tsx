@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     siteName: 'Isabel Pepe',
     title: 'Idee Regalo Gioielli per Donna: Eleganza Senza Tempo | Isabel Pepe',
     description:
-      'L\'arte del dono perfetto: creazioni demi-fine in Argento 925 e Oro 18K, custodite nell\'iconico cofanetto luxury in velluto con panno e garanzia 24 mesi.',
+      'L\'arte del dono perfetto: creazioni Isabel Pepe demi-fine in Argento 925 e Oro 18K, custodite nell\'iconico cofanetto regalo rigido luxury con panno e certificato.',
     images: [
       {
         url: `${BASE_URL}/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg`,
@@ -344,7 +344,7 @@ export default async function RegaliDonnaElegantePage() {
                     </h4>
                   </div>
                   <p className="text-[11px] text-gray-500 leading-relaxed font-light">
-                    Astuccio foderato in velluto per proteggere la montatura e le gemme.
+                    Astuccio interno protettivo rigido per custodire la montatura e le gemme.
                   </p>
                 </div>
 

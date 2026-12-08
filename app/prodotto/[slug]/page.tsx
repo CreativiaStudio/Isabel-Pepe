@@ -9,6 +9,7 @@ import ProductGallery from '@/components/ProductGallery';
 import StickyMobileAddToCart from '@/components/StickyMobileAddToCart';
 import RingSizeSection from '@/components/RingSizeSection';
 import ProductTrustBadges from '@/components/ProductTrustBadges';
+import ProductViewTracker from '@/components/ProductViewTracker';
 import { getProductPageSchema } from '@/lib/schema';
 
 // Questa funzione genera in automatico i Meta Tag SEO per Google e Facebook
@@ -96,7 +97,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     <div className="bg-white min-h-screen pt-24 pb-20">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, '\\u003c') }}
       />
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         
@@ -416,6 +417,16 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </div>
       </div>
       <StickyMobileAddToCart product={product} />
+      <ProductViewTracker
+        product={{
+          id: product.id,
+          name: product.name,
+          slug: product.slug,
+          category: product.category,
+          price: Number(product.price),
+          discount_price: product.discount_price ? Number(product.discount_price) : null,
+        }}
+      />
     </div>
   );
 }

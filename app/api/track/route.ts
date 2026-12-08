@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { incrementDailyMetric } from '@/lib/analytics';
-import { shouldIgnoreTracking } from '@/lib/bot-filter';
+import { shouldIgnoreServerTracking } from '@/lib/internal-visitors';
 import { classifyAttribution, extractReferrerHost } from '@/lib/attribution';
 import { TrackPayload } from '@/types/analytics';
 
@@ -41,11 +41,10 @@ export async function POST(req: Request) {
       headers.get('x-vercel-ip-region') ||
       '';
 
-    // 2. Multi-Level Bot & Internal Route Immune Filter
-    const filterResult = shouldIgnoreTracking({
-      userAgent,
-      ip,
+    // 2. Multi-Level Bot, Datacenter Review & Internal Route/Identity Filter
+    const filterResult = await shouldIgnoreServerTracking(headers, {
       path,
+      visitorId,
       clientTelemetry: telemetry,
     });
 

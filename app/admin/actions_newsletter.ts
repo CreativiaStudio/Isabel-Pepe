@@ -2,6 +2,7 @@
 
 import { supabaseAdmin } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
+import { requireAdminSession } from '@/lib/auth-guard';
 
 export interface NewsletterSubscriber {
   id: string;
@@ -27,6 +28,7 @@ export interface NewsletterSubscriber {
 
 export async function getNewsletterSubscribers(): Promise<NewsletterSubscriber[]> {
   try {
+    await requireAdminSession();
     const { data, error } = await supabaseAdmin
       .from('newsletter_subscribers')
       .select('*')
@@ -46,6 +48,7 @@ export async function getNewsletterSubscribers(): Promise<NewsletterSubscriber[]
 
 export async function toggleSubscriberStatus(id: string, currentStatus: boolean) {
   try {
+    await requireAdminSession();
     const newStatus = !currentStatus;
     const { error } = await supabaseAdmin
       .from('newsletter_subscribers')
@@ -70,6 +73,7 @@ export async function toggleSubscriberStatus(id: string, currentStatus: boolean)
 
 export async function deleteSubscriber(id: string) {
   try {
+    await requireAdminSession();
     const { error } = await supabaseAdmin
       .from('newsletter_subscribers')
       .delete()

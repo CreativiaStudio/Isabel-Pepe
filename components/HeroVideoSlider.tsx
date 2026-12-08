@@ -125,7 +125,7 @@ export default function HeroVideoSlider() {
           <div className="flex items-center gap-2 mb-2 sm:mb-3">
             <span className="w-5 sm:w-8 h-[1px] bg-[#C0A09A]"></span>
             <span className="font-sans text-[10px] sm:text-xs md:text-sm uppercase tracking-[0.3em] text-[#C0A09A] font-semibold drop-shadow-md">
-              Alta Gioielleria Demi-Fine
+              Isabel Pepe Demi-Fine
             </span>
           </div>
 

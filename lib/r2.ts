@@ -1,17 +1,18 @@
 import { S3Client, PutObjectCommand, CopyObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 
-const DEFAULT_R2_ACCOUNT_ID = 'cdc3d1bfef17f23cb453fe2737b2ede8';
-const DEFAULT_R2_ACCESS_KEY_ID = 'a15ba732cf75ed7cb171a095e794a479';
-const DEFAULT_R2_SECRET_ACCESS_KEY = '4f09e1eb767175bf174301dfb41ea4c38c9aac8648aafb78d9914239d6a6093f';
 const DEFAULT_R2_BUCKET_NAME = 'isabel-pepe';
 const DEFAULT_R2_PUBLIC_URL = 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev';
 
 export function getR2Config() {
-  const accountId = (process.env.R2_ACCOUNT_ID || DEFAULT_R2_ACCOUNT_ID).trim();
-  const accessKeyId = (process.env.R2_ACCESS_KEY_ID || DEFAULT_R2_ACCESS_KEY_ID).trim();
-  const secretAccessKey = (process.env.R2_SECRET_ACCESS_KEY || DEFAULT_R2_SECRET_ACCESS_KEY).trim();
+  const accountId = (process.env.R2_ACCOUNT_ID || '').trim();
+  const accessKeyId = (process.env.R2_ACCESS_KEY_ID || '').trim();
+  const secretAccessKey = (process.env.R2_SECRET_ACCESS_KEY || '').trim();
   const bucketName = (process.env.R2_BUCKET_NAME || DEFAULT_R2_BUCKET_NAME).trim();
   const publicUrl = (process.env.R2_PUBLIC_URL || DEFAULT_R2_PUBLIC_URL).trim();
+
+  if (!accountId || !accessKeyId || !secretAccessKey) {
+    throw new Error('Missing required R2 environment configuration (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)');
+  }
 
   return { accountId, accessKeyId, secretAccessKey, bucketName, publicUrl };
 }
@@ -76,10 +77,8 @@ function detectMimeAndExt(originalName?: string, mimeType?: string): { ext: stri
       gif: 'image/gif',
       heic: 'image/heic',
       heif: 'image/heif',
-      svg: 'image/svg+xml',
       bmp: 'image/bmp',
       tiff: 'image/tiff',
-      pdf: 'application/pdf',
     };
     if (mimeMap[ext]) mime = mimeMap[ext];
   }
@@ -93,19 +92,27 @@ function detectMimeAndExt(originalName?: string, mimeType?: string): { ext: stri
       'image/gif': 'gif',
       'image/heic': 'heic',
       'image/heif': 'heif',
-      'image/svg+xml': 'svg',
       'image/bmp': 'bmp',
       'image/tiff': 'tiff',
-      'application/pdf': 'pdf',
     };
     if (extMap[mime]) ext = extMap[mime];
   }
 
-  const isImage = (mime && mime.startsWith('image/')) || /^(jpg|jpeg|png|webp|avif|gif|heic|heif|svg|bmp|tiff)$/i.test(ext);
+  const normalizedMime = mime.toLowerCase();
+  if (normalizedMime.includes('svg') || ext === 'svg' || normalizedMime === 'application/pdf' || ext === 'pdf') {
+    throw new Error('Formato file non consentito per il caricamento su R2 (SVG/PDF disabilitati)');
+  }
+
+  const isImage =
+    (normalizedMime.startsWith('image/') && !normalizedMime.includes('svg')) ||
+    /^(jpg|jpeg|png|webp|avif|gif|heic|heif|bmp|tiff)$/i.test(ext);
+  if (!isImage) {
+    throw new Error('Sono consentite esclusivamente immagini raster (JPG, PNG, WEBP, AVIF)');
+  }
   return {
-    ext: ext || (isImage ? 'jpg' : 'bin'),
-    mime: mime || (isImage ? 'image/jpeg' : 'application/octet-stream'),
-    isImage: Boolean(isImage),
+    ext: ext || 'jpg',
+    mime: normalizedMime || 'image/jpeg',
+    isImage: true,
   };
 }
 

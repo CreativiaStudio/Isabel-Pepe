@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { CheckCircle, Package, Truck, ShieldCheck, ShoppingBag, ArrowRight } from 'lucide-react';
 import { useCartStore } from '@/store/cart';
 import { trackAnalyticsEvent } from '@/lib/analytics-events';
+import { trackEcommerceEvent } from '@/lib/tracking';
 
 export default function SuccessClient() {
   const searchParams = useSearchParams();
@@ -32,18 +33,25 @@ export default function SuccessClient() {
         .then((res) => res.json())
         .then((data) => {
           if (data && data.success) {
-            const revenue = data.amountTotal ? data.amountTotal / 100 : 0;
+            const revenue = typeof data.amountTotal === 'number' ? data.amountTotal : 0;
+            const resolvedOrderId = data.orderId || sessionId;
             setOrderDetails({
               customerEmail: data.customerEmail,
               customerName: data.customerName,
-              amount: data.amountTotal,
+              amount: revenue,
             });
 
-            // Dispatcia l'evento di acquisto (Analytics e TikTok Pixel)
+            // Dispatcia l'evento di acquisto (Analytics, GA4 DataLayer & Meta Pixel dedup)
             trackAnalyticsEvent('purchase', {
-              order_id: data.orderId || sessionId,
+              order_id: resolvedOrderId,
               revenue,
               cart_total: revenue,
+            });
+
+            trackEcommerceEvent('purchase', {
+              orderId: resolvedOrderId,
+              value: revenue,
+              customerEmail: data.customerEmail,
             });
           }
         })

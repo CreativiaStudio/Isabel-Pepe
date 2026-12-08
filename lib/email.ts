@@ -1,11 +1,35 @@
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://isabelpepe.com').replace(/\/$/, '');
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.isabelpepe.com').replace(/\/$/, '');
 
 function getEmailConfig() {
   return {
     apiKey: process.env.RESEND_API_KEY || '',
     senderEmail: process.env.RESEND_FROM_EMAIL || 'Isabel Pepe <info@isabelpepe.com>',
-    siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || 'https://isabelpepe.com').replace(/\/$/, ''),
+    siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.isabelpepe.com').replace(/\/$/, ''),
   };
+}
+
+function escHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatOrderShippingAddress(shippingAddress: any): string {
+  if (!shippingAddress) return '';
+  if (typeof shippingAddress === 'string') return shippingAddress.trim();
+  return [
+    shippingAddress?.line1,
+    shippingAddress?.line2,
+    shippingAddress?.postal_code,
+    shippingAddress?.city,
+    shippingAddress?.state,
+    shippingAddress?.country,
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 async function sendEmail({
@@ -62,35 +86,224 @@ async function sendEmail({
 }
 
 // 1. EMAIL CONFERMA ORDINE & RICEVUTA PAGAMENTO
+export type OrderNotificationItem = {
+  name: string;
+  price: number;
+  quantity: number;
+  image?: string;
+};
+
+export async function sendAdminOrderNotificationEmail({
+  orderId,
+  customerEmail,
+  customerName,
+  customerPhone,
+  amountTotal,
+  items = [],
+  shippingAddress,
+  appliedCoupon,
+  isDemo = false,
+}: {
+  orderId: string;
+  customerEmail: string;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  amountTotal: number;
+  items?: OrderNotificationItem[];
+  shippingAddress?: any;
+  appliedCoupon?: string | null;
+  isDemo?: boolean;
+}) {
+  const { siteUrl } = getEmailConfig();
+  const logoUrl = `${siteUrl}/Brand/logo-email-rose-gold.png`;
+  const shortOrderId = (orderId || 'ORDINE').substring(0, 8).toUpperCase();
+  const displayName = (customerName || '').trim() || customerEmail || 'Cliente';
+  const totalFormatted = Number(amountTotal || 0).toFixed(2);
+  const rawAddress = formatOrderShippingAddress(shippingAddress) || 'Indirizzo registrato su Stripe Checkout';
+  const safeName = escHtml(displayName);
+  const safeEmail = escHtml(customerEmail || 'Non disponibile');
+  const safePhone = escHtml((customerPhone || '').trim() || 'Non fornito');
+  const safeCoupon = escHtml((appliedCoupon || '').trim() || 'Nessuno');
+  const safeAddress = escHtml(rawAddress);
+  const safeFullOrderId = escHtml(orderId);
+  const recipients = isDemo
+    ? ['sviluppo@creativiastudio.com']
+    : ['sviluppo@creativiastudio.com', 'info@isabelpepe.com'];
+
+  const itemsList = Array.isArray(items) && items.length > 0 ? items : [];
+  const itemsRowsHtml = itemsList.length > 0
+    ? itemsList
+        .map((item) => {
+          const qty = Math.max(1, Number(item.quantity || 1));
+          const rowTotal = (Number(item.price || 0) * qty).toFixed(2);
+          return `
+            <tr>
+              <td style="padding: 10px 0; border-bottom: 1px solid #F0EAE6; font-size: 13px; color: #1A1A1A;">
+                <strong>${escHtml(item.name || 'Gioiello Isabel Pepe')}</strong>
+              </td>
+              <td style="padding: 10px 8px; border-bottom: 1px solid #F0EAE6; font-size: 12px; color: #555555; text-align: center;">
+                x${qty}
+              </td>
+              <td style="padding: 10px 0; border-bottom: 1px solid #F0EAE6; font-size: 13px; color: #1A1A1A; font-weight: 600; text-align: right;">
+                €${rowTotal}
+              </td>
+            </tr>
+          `;
+        })
+        .join('')
+    : `
+      <tr>
+        <td colspan="3" style="padding: 10px 0; border-bottom: 1px solid #F0EAE6; font-size: 12px; color: #666666;">
+          Dettaglio articoli disponibile nel Pannello Ordini Admin.
+        </td>
+      </tr>
+    `;
+
+  const demoBannerHtml = isDemo
+    ? `
+      <div style="background-color: #FFF8EB; border: 1px solid #E6C78B; color: #7A5410; padding: 10px 14px; border-radius: 3px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; text-align: center; margin-bottom: 20px;">
+        EMAIL DEMO — Test Live Notifica Ordini (Nessun ordine o addebito reale)
+      </div>
+    `
+    : '';
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${isDemo ? 'DEMO ' : ''}Nuovo Ordine #${escHtml(shortOrderId)} — Isabel Pepe</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #FAF8F6; margin: 0; padding: 32px 14px; color: #1A1A1A;">
+  <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; background-color: #FFFFFF; border: 1px solid #EADFD9; border-radius: 4px;">
+    <tr>
+      <td style="padding: 32px 28px;">
+        ${demoBannerHtml}
+        <div style="text-align: center; margin-bottom: 22px;">
+          <img src="${logoUrl}" alt="Isabel Pepe" width="150" style="display: block; margin: 0 auto 10px auto; width: 150px; max-width: 150px; height: auto;" />
+          <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.25em; color: #8A5E58; font-weight: 700; margin: 0;">
+            ${isDemo ? 'Demo Notifica Admin Ordini' : 'Notifica Immediata Nuovo Ordine'}
+          </p>
+        </div>
+
+        <div style="background-color: #FAF7F5; border: 1px solid #EADFD9; border-radius: 3px; padding: 18px 20px; text-align: center; margin-bottom: 22px;">
+          <p style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em; color: #8A5E58; margin: 0 0 6px 0;">
+            Ordine #${escHtml(shortOrderId)}
+          </p>
+          <p style="font-family: 'Times New Roman', Times, serif; font-size: 28px; font-weight: 700; color: #1A1A1A; margin: 0 0 4px 0;">
+            €${totalFormatted}
+          </p>
+          <p style="font-size: 11px; color: #777777; margin: 0;">
+            ID Completo: ${safeFullOrderId}
+          </p>
+        </div>
+
+        <table width="100%" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 22px; font-size: 13px; line-height: 1.55;">
+          <tr>
+            <td style="padding: 6px 0; color: #777777; width: 150px;">Cliente:</td>
+            <td style="padding: 6px 0; color: #1A1A1A; font-weight: 600;">${safeName}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #777777;">Email:</td>
+            <td style="padding: 6px 0;"><a href="mailto:${safeEmail}" style="color: #8A5E58; text-decoration: underline;">${safeEmail}</a></td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #777777;">Telefono:</td>
+            <td style="padding: 6px 0; color: #1A1A1A;">${safePhone}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #777777;">Coupon applicato:</td>
+            <td style="padding: 6px 0; color: #1A1A1A; font-weight: 600;">${safeCoupon}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #777777; vertical-align: top;">Spedizione:</td>
+            <td style="padding: 6px 0; color: #1A1A1A;">${safeAddress}</td>
+          </tr>
+        </table>
+
+        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: #8A5E58; font-weight: 700; margin: 0 0 8px 0;">
+          Articoli Ordinati
+        </p>
+        <table width="100%" border="0" cellpadding="0" cellspacing="0" style="border-top: 1px solid #EADFD9; margin-bottom: 24px;">
+          ${itemsRowsHtml}
+          <tr>
+            <td colspan="2" style="padding: 12px 0 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700; color: #1A1A1A;">
+              Totale Incassato (Stripe)
+            </td>
+            <td style="padding: 12px 0 0 0; text-align: right; font-family: 'Times New Roman', Times, serif; font-size: 18px; font-weight: 700; color: #1A1A1A;">
+              €${totalFormatted}
+            </td>
+          </tr>
+        </table>
+
+        <div style="text-align: center; margin-top: 10px;">
+          <a href="${siteUrl}/admin?tab=orders" style="display: inline-block; background-color: #1A1A1A; color: #FFFFFF; padding: 13px 26px; text-decoration: none; border-radius: 3px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.16em; font-weight: 600;">
+            Apri Pannello Ordini &rarr;
+          </a>
+        </div>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const itemsText = itemsList.length > 0
+    ? itemsList
+        .map((it) => {
+          const qty = Math.max(1, Number(it.quantity || 1));
+          return `- ${it.name || 'Gioiello Isabel Pepe'} x${qty} — €${(Number(it.price || 0) * qty).toFixed(2)}`;
+        })
+        .join('\n')
+    : '- Vedi dettagli nel Pannello Ordini Admin';
+
+  const text = `${isDemo ? '[DEMO NOTIFICA ORDINE] ' : '[NUOVO ORDINE] '}#${shortOrderId} — €${totalFormatted}
+ID Ordine: ${orderId}
+Cliente: ${displayName} (${customerEmail})
+Telefono: ${(customerPhone || '').trim() || 'Non fornito'}
+Coupon: ${(appliedCoupon || '').trim() || 'Nessuno'}
+Spedizione: ${rawAddress}
+
+Articoli:
+${itemsText}
+
+Pannello Ordini: ${siteUrl}/admin?tab=orders`;
+
+  const prefix = isDemo ? '🧪 [DEMO NOTIFICA ORDINE]' : '🚨 [NUOVO ORDINE]';
+  return sendEmail({
+    to: recipients,
+    subject: `${prefix} #${shortOrderId} — €${totalFormatted} · ${displayName}`,
+    html,
+    text,
+  });
+}
+
 export async function sendOrderConfirmationEmail({
   customerEmail,
   customerName,
+  customerPhone,
   orderId,
   amountTotal,
   items,
   shippingAddress,
+  appliedCoupon,
 }: {
   customerEmail: string;
   customerName: string;
+  customerPhone?: string | null;
   orderId: string;
   amountTotal: number;
   items: Array<{ name: string; price: number; quantity: number; image?: string }>;
   shippingAddress?: any;
+  appliedCoupon?: string | null;
 }) {
   const shortOrderId = orderId.substring(0, 8).toUpperCase();
-  const formattedAddress = typeof shippingAddress === 'string' ? shippingAddress : [
-    shippingAddress?.line1,
-    shippingAddress?.postal_code,
-    shippingAddress?.city,
-    shippingAddress?.state,
-    shippingAddress?.country,
-  ].filter(Boolean).join(', ');
+  const formattedAddress = escHtml(formatOrderShippingAddress(shippingAddress));
 
   const itemsHtml = (items || []).map((item) => `
     <tr>
       <td style="padding: 12px 0; border-bottom: 1px solid #F0EAE6;">
         <span style="font-family: 'Times New Roman', Times, serif; font-size: 14px; font-weight: 600; color: #1A1A1A; display: block;">
-          ${item.name}
+          ${escHtml(item.name)}
         </span>
         <span style="font-size: 11px; color: #777777;">Quantità: ${item.quantity}</span>
       </td>
@@ -124,7 +337,7 @@ export async function sendOrderConfirmationEmail({
           Ordine Confermato #${shortOrderId}
         </h2>
         <p style="font-size: 14px; line-height: 1.6; color: #555555; margin: 0 0 25px 0;">
-          Gentile <strong>${customerName || 'Cliente'}</strong>, grazie per aver scelto Isabel Pepe. Abbiamo ricevuto il tuo ordine e i nostri maestri artigiani stanno già preparando i tuoi gioielli con la massima cura.
+          Gentile <strong>${escHtml(customerName || 'Cliente')}</strong>, grazie per aver scelto Isabel Pepe. Abbiamo ricevuto il tuo ordine e i nostri maestri artigiani stanno già preparando i tuoi gioielli con la massima cura.
         </p>
 
         <!-- Box Riepilogo Articoli -->
@@ -173,7 +386,7 @@ export async function sendOrderConfirmationEmail({
             Ogni gioiello Isabel Pepe include cofanetto luxury regalo, certificato ufficiale di autenticità e garanzia legale di conformità 24 mesi.
           </p>
           <p style="margin: 0; text-transform: uppercase; letter-spacing: 0.15em; color: #AAAAAA; font-size: 10px;">
-            Isabel Pepe • Haute Joaillerie Italiana
+            Isabel Pepe • Gioielli Demi-Fine Italiani
           </p>
         </div>
 
@@ -183,33 +396,45 @@ export async function sendOrderConfirmationEmail({
 </body>
 </html>`;
 
+  const safeOrderName = (customerName || '').trim() || 'cara cliente';
   const customerSendPromise = sendEmail({
     to: customerEmail,
-    subject: `✨ Il tuo ordine è confermato, ${customerName || 'cara cliente'} — Isabel Pepe`,
+    subject: `✨ Il tuo ordine è confermato, ${safeOrderName} — Isabel Pepe`,
     html,
   });
 
-  // Notifica immediata ad Admin per evasione rapida
-  sendEmail({
-    to: ['info@isabelpepe.com', 'sviluppo@creativiastudio.com'],
-    subject: `🚨 [NUOVO ORDINE] #${shortOrderId} — €${amountTotal.toFixed(2)} da ${customerName || customerEmail}`,
-    html: `
-      <div style="font-family: sans-serif; padding: 20px; color: #1a1a1a;">
-        <h2 style="color: #8A5E58;">🎉 Nuovo Ordine Ricevuto su Isabel Pepe!</h2>
-        <p><strong>ID Ordine:</strong> #${shortOrderId}</p>
-        <p><strong>Cliente:</strong> ${customerName} (<a href="mailto:${customerEmail}">${customerEmail}</a>)</p>
-        <p><strong>Totale Incassato:</strong> €${amountTotal.toFixed(2)}</p>
-        <p><strong>Indirizzo Spedizione:</strong> ${formattedAddress || 'Indirizzo in checkout'}</p>
-        <p style="margin-top: 20px;">
-          <a href="${SITE_URL}/admin?tab=orders" style="background: #1a1a1a; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px;">
-            Apri Pannello Ordini &rarr;
-          </a>
-        </p>
-      </div>
-    `,
-  }).catch((err) => console.warn('Admin new order notification warning:', err));
+  // Notifica immediata ad Admin (awaited insieme all'email cliente per evitare kill serverless su Vercel)
+  const adminSendPromise = sendAdminOrderNotificationEmail({
+    orderId,
+    customerEmail,
+    customerName,
+    customerPhone,
+    amountTotal,
+    items,
+    shippingAddress,
+    appliedCoupon,
+    isDemo: false,
+  });
 
-  return customerSendPromise;
+  const [customerSettled, adminSettled] = await Promise.allSettled([
+    customerSendPromise,
+    adminSendPromise,
+  ]);
+
+  const customerResult =
+    customerSettled.status === 'fulfilled'
+      ? customerSettled.value
+      : { success: false, error: customerSettled.reason };
+  const adminResult =
+    adminSettled.status === 'fulfilled'
+      ? adminSettled.value
+      : { success: false, error: adminSettled.reason };
+
+  if (!adminResult.success) {
+    console.warn('Admin new order notification warning:', adminResult.error);
+  }
+
+  return { ...customerResult, admin: adminResult };
 }
 
 // 2. EMAIL NOTIFICA SPEDIZIONE & CODICE TRACKING CORRIERE
@@ -290,7 +515,7 @@ export async function sendShippingNotificationEmail({
             Per qualsiasi esigenza sulla consegna, rispondi direttamente a questa email o contattaci su WhatsApp.
           </p>
           <p style="margin: 0; text-transform: uppercase; letter-spacing: 0.15em; color: #AAAAAA; font-size: 10px;">
-            Isabel Pepe • Haute Joaillerie Italiana
+            Isabel Pepe • Gioielli Demi-Fine Italiani
           </p>
         </div>
 
@@ -1010,7 +1235,7 @@ export function generateSupportReplyEmailHtml({
           Isabel Pepe
         </p>
         <p style="margin: 0 0 10px 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; color: #8A5E58;">
-          Haute Joaillerie Demi-Fine Italiana
+          Isabel Pepe Demi-Fine • Gioielli Italiani
         </p>
         <p style="margin: 0; font-size: 11px; color: #888888;">
           <a href="${contactUrl}" target="_blank" style="color: #8A5E58; text-decoration: underline; margin: 0 6px;">Assistenza Clienti</a>
@@ -1065,7 +1290,7 @@ GARANZIE ISABEL PEPE:
 
 Visita la collezione: ${shopUrl}
 
-Isabel Pepe • Haute Joaillerie Demi-Fine Italiana
+Isabel Pepe • Gioielli Demi-Fine Italiani
 `;
 }
 
@@ -1114,5 +1339,281 @@ export async function sendSupportReplyEmail(
     console.error('❌ Eccezione durante sendSupportReplyEmail:', error);
     return { success: false, error: error?.message || error };
   }
+}
+
+export interface AbandonedCartEmailItem {
+  id?: string;
+  name: string;
+  slug?: string;
+  image?: string;
+  price: number;
+  quantity?: number;
+}
+
+export function buildAbandonedCartEmailHtml({
+  customerName,
+  items,
+  recoveryUrl,
+  couponCode = 'NATALE30',
+  assetBaseUrl,
+}: {
+  customerName?: string | null;
+  items: AbandonedCartEmailItem[];
+  recoveryUrl?: string;
+  couponCode?: string;
+  assetBaseUrl?: string;
+}): string {
+  const { siteUrl } = getEmailConfig();
+  const assetOrigin = (assetBaseUrl || siteUrl).replace(/\/$/, '');
+  const logoUrl = `${assetOrigin}/Brand/logo-email-rose-gold.png`;
+  const ctaUrl = recoveryUrl || `${siteUrl}/shop?coupon=${encodeURIComponent(couponCode)}`;
+  const greetingName = customerName && customerName.trim() ? customerName.trim() : 'Gentile Ospite';
+
+  const originalTotal = items.reduce(
+    (sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 1),
+    0
+  );
+  const afterChristmas20 = originalTotal * 0.8;
+  const finalPrice30 = originalTotal * 0.7;
+  const savedAmount = originalTotal - finalPrice30;
+
+  const itemsRowsHtml = items
+    .map((item) => {
+      const qty = Number(item.quantity || 1);
+      const unitOriginal = Number(item.price || 0) * qty;
+      const unitFinal = unitOriginal * 0.7;
+      const safeName = escHtml(item.name || 'Gioiello Isabel Pepe');
+      const imgUrl =
+        item.image && item.image.startsWith('http')
+          ? item.image
+          : `${siteUrl}/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg`;
+      return `
+        <tr>
+          <td style="padding: 16px 0; border-bottom: 1px solid #EFE5E0;">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+              <tr>
+                <td width="86" valign="top" style="padding-right: 14px;">
+                  <img src="${imgUrl}" alt="${safeName}" width="80" height="96" style="display: block; width: 80px; height: 96px; object-fit: cover; border-radius: 3px; border: 1px solid #EADFD9; background-color: #FAF8F6;" />
+                </td>
+                <td valign="middle" style="text-align: left; padding-right: 12px;">
+                  <p style="font-family: 'Times New Roman', Georgia, serif; font-size: 16px; line-height: 1.25; color: #111827; margin: 0 0 5px 0; font-weight: 600;">
+                    ${safeName}
+                  </p>
+                  <p style="font-size: 11px; line-height: 1.45; color: #6B7280; margin: 0; text-transform: uppercase; letter-spacing: 0.06em;">
+                    Quantità: ${qty}<br />
+                    Argento 925 &amp; Oro 18K
+                  </p>
+                </td>
+                <td valign="middle" style="text-align: right; white-space: nowrap; padding-left: 4px;">
+                  <p style="font-size: 12px; color: #9CA3AF; text-decoration: line-through; margin: 0 0 2px 0;">
+                    €${unitOriginal.toFixed(2)}
+                  </p>
+                  <p style="font-family: 'Times New Roman', Georgia, serif; font-size: 18px; color: #4A282D; font-weight: 700; margin: 0;">
+                    €${unitFinal.toFixed(2)}
+                  </p>
+                </td>
+              </tr>
+              <tr>
+                <td colspan="3" style="padding-top: 10px; text-align: left;">
+                  <span style="display: inline-block; white-space: nowrap; background-color: #FAF3F0; border: 1px solid #C8969A; color: #4A282D; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; padding: 4px 10px; border-radius: 2px; margin-right: 6px; margin-bottom: 4px;">
+                    -20% NATALE
+                  </span>
+                  <span style="display: inline-block; white-space: nowrap; background-color: #4A282D; border: 1px solid #4A282D; color: #FFFFFF; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; padding: 4px 10px; border-radius: 2px; margin-bottom: 4px;">
+                    -10% EXTRA PER TE
+                  </span>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
+  <title>Un pensiero riservato per il tuo gioiello | Isabel Pepe</title>
+  <style type="text/css">
+    :root { color-scheme: light dark; supported-color-schemes: light dark; }
+    @media only screen and (max-width: 520px) {
+      .ip-body { padding: 14px 8px !important; }
+      .ip-pad { padding-left: 18px !important; padding-right: 18px !important; }
+      .ip-h1 { font-size: 21px !important; }
+      .ip-cta { display: block !important; width: 100% !important; box-sizing: border-box !important; padding: 15px 16px !important; }
+    }
+    @media (prefers-color-scheme: dark) {
+      .ip-logo-area { background-color: #FFFFFF !important; background-image: linear-gradient(#FFFFFF, #FFFFFF) !important; }
+      .ip-logo-sub { color: #8A5A5E !important; }
+    }
+    [data-ogsc] .ip-logo-area { background-color: #FFFFFF !important; background-image: linear-gradient(#FFFFFF, #FFFFFF) !important; }
+    [data-ogsc] .ip-logo-sub { color: #8A5A5E !important; }
+  </style>
+</head>
+<body class="ip-body" style="margin: 0; padding: 24px 10px; background-color: #FAF8F6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #111827;">
+  <div style="display: none; font-size: 1px; color: #FAF8F6; line-height: 1px; max-height: 0px; max-width: 0px; opacity: 0; overflow: hidden; mso-hide: all;">
+    Oltre al -20% di Natale hai un extra -10% riservato (-30% complessivo, codice ${escHtml(couponCode)}). Spedizione Express 48h e cofanetto luxury inclusi.
+  </div>
+  <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; background-color: #FFFFFF; border: 1px solid #E8D9D3; border-radius: 4px; overflow: hidden;">
+    <!-- Top Rose Gold Line -->
+    <tr>
+      <td style="height: 4px; background: linear-gradient(90deg, #4A282D 0%, #C8969A 50%, #4A282D 100%); font-size: 0; line-height: 0;">&nbsp;</td>
+    </tr>
+
+    <!-- Header & Official Isabel Pepe Logo (Dark-Mode Safe White Backdrop) -->
+    <tr>
+      <td class="ip-pad ip-logo-area" bgcolor="#FFFFFF" style="padding: 28px 24px 20px 24px; text-align: center; border-bottom: 1px solid #F3EAE5; background-color: #FFFFFF; background-image: linear-gradient(#FFFFFF, #FFFFFF);">
+        <div style="display: inline-block; background-color: #FFFFFF; background-image: linear-gradient(#FFFFFF, #FFFFFF); padding: 6px 14px; border-radius: 4px;">
+          <img src="${logoUrl}" alt="Isabel Pepe" width="180" style="display: block; margin: 0 auto; width: 180px; max-width: 180px; height: auto;" />
+        </div>
+        <p class="ip-logo-sub" style="margin: 12px 0 0 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.24em; color: #8A5A5E; font-weight: 600;">
+          Atelier Privato · L'Eleganza che Brilla per Sempre
+        </p>
+      </td>
+    </tr>
+
+    <!-- Warm Emotional Greeting -->
+    <tr>
+      <td class="ip-pad" style="padding: 28px 24px 16px 24px; text-align: center;">
+        <h1 class="ip-h1" style="font-family: 'Times New Roman', Georgia, serif; font-size: 24px; line-height: 1.3; color: #111827; font-weight: 500; margin: 0 0 14px 0;">
+          Il tuo cofanetto ti sta ancora aspettando, ${escHtml(greetingName)}
+        </h1>
+        <p style="font-size: 14px; line-height: 1.65; color: #4B5563; margin: 0 0 16px 0;">
+          Sappiamo che scegliere il regalo giusto per Natale richiede cuore e attenzione. Per aiutarti a non lasciarti sfuggire gli ultimi pezzi pronti in atelier, oltre al <strong style="color: #4A282D;">20% di Natale</strong> già applicato nel tuo carrello abbiamo aggiunto per te un <strong style="color: #8A5A5E;">ulteriore -10% riservato</strong>.
+        </p>
+
+        <!-- Double Discount Ribbon -->
+        <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 16px auto 6px auto; background-color: #FAF3F0; border: 1px solid #C8969A; border-radius: 3px;">
+          <tr>
+            <td style="padding: 14px 16px; text-align: center;">
+              <p style="margin: 0 0 5px 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em; color: #8A5A5E; font-weight: 700;">
+                Vantaggio Cumulativo Riservato (-30% Totale)
+              </p>
+              <p style="margin: 0 0 8px 0; font-family: 'Times New Roman', Georgia, serif; font-size: 18px; color: #4A282D; font-weight: 700; letter-spacing: 0.03em;">
+                -20% Natale + -10% Extra
+              </p>
+              <p style="margin: 0; font-size: 12px; color: #4A282D;">
+                Codice applicato: <span style="display: inline-block; background-color: #FFFFFF; border: 1px solid #C8969A; padding: 2px 10px; border-radius: 2px; letter-spacing: 0.14em; font-weight: 700; color: #4A282D; margin-left: 4px;">${escHtml(couponCode)}</span>
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- Product Items with Original Strike Price & Badges Below Photo -->
+    <tr>
+      <td class="ip-pad" style="padding: 0 24px 8px 24px;">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+          ${itemsRowsHtml}
+        </table>
+      </td>
+    </tr>
+
+    <!-- Clear Price Breakdown -->
+    <tr>
+      <td class="ip-pad" style="padding: 16px 24px 26px 24px;">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #FAF8F6; border: 1px solid #EADFD9; border-radius: 3px;">
+          <tr>
+            <td style="padding: 16px 18px;">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                  <td style="padding: 4px 0; font-size: 12px; color: #6B7280; text-transform: uppercase; letter-spacing: 0.08em;">Prezzo Originale</td>
+                  <td style="padding: 4px 0 4px 12px; text-align: right; white-space: nowrap; font-size: 13px; color: #9CA3AF; text-decoration: line-through;">€${originalTotal.toFixed(2)}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 0; font-size: 12px; color: #6B7280; text-transform: uppercase; letter-spacing: 0.08em;">Sconto Natale già inserito (-20%)</td>
+                  <td style="padding: 4px 0 4px 12px; text-align: right; white-space: nowrap; font-size: 13px; color: #8A5A5E;">-€${(originalTotal - afterChristmas20).toFixed(2)}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 0; font-size: 12px; color: #4A282D; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;">Ulteriore Sconto Riservato (-10%)</td>
+                  <td style="padding: 4px 0 4px 12px; text-align: right; white-space: nowrap; font-size: 13px; color: #4A282D; font-weight: 600;">-€${(afterChristmas20 - finalPrice30).toFixed(2)}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 0; font-size: 12px; color: #6B7280; text-transform: uppercase; letter-spacing: 0.08em;">Spedizione Express 48h &amp; Cofanetto Luxury</td>
+                  <td style="padding: 4px 0 4px 12px; text-align: right; white-space: nowrap; vertical-align: top; font-size: 11px; color: #15803D; font-weight: 700; text-transform: uppercase;">Inclusi</td>
+                </tr>
+                <tr>
+                  <td colspan="2" style="border-top: 1px solid #E5D6D0; padding-top: 12px; margin-top: 8px;"></td>
+                </tr>
+                <tr>
+                  <td style="font-size: 13px; color: #111827; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;">Il Tuo Totale Riservato</td>
+                  <td style="padding-left: 12px; text-align: right; white-space: nowrap;">
+                    <span style="font-size: 12px; color: #9CA3AF; text-decoration: line-through; margin-right: 6px;">€${originalTotal.toFixed(2)}</span>
+                    <span style="font-family: 'Times New Roman', Georgia, serif; font-size: 24px; color: #4A282D; font-weight: 700;">€${finalPrice30.toFixed(2)}</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="2" style="text-align: right; padding-top: 4px; font-size: 11px; color: #8A5A5E;">
+                    Risparmio complessivo (-30%): <strong>€${savedAmount.toFixed(2)}</strong>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <!-- CTA Button -->
+        <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-top: 22px;">
+          <tr>
+            <td align="center">
+              <a class="ip-cta" href="${ctaUrl}" style="display: inline-block; background-color: #4A282D; color: #FFFFFF; text-decoration: none; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; padding: 16px 30px; border-radius: 3px; border: 1px solid #C8969A;">
+                Completa l'Ordine con Extra -10%
+              </a>
+            </td>
+          </tr>
+        </table>
+
+        <p style="text-align: center; font-size: 11px; color: #6B7280; margin: 14px 0 0 0;">
+          Ordina entro il <strong>18 Dicembre</strong> per la consegna garantita prima di Natale.
+        </p>
+      </td>
+    </tr>
+
+    <!-- Luxury Promises Footer -->
+    <tr>
+      <td class="ip-pad" style="background-color: #FAF3F0; border-top: 1px solid #EADFD9; padding: 20px 24px; text-align: center;">
+        <p style="margin: 0 0 8px 0; font-size: 11px; color: #4A282D; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;">
+          Argento 925 · Oro 18K 1 Micron · Cofanetto Luxury &amp; Certificato · 5% Animali
+        </p>
+        <p style="margin: 0; font-size: 11px; color: #8A5A5E;">
+          Isabel Pepe Demi-Fine · <a href="${siteUrl}" style="color: #8A5A5E; text-decoration: underline;">isabelpepe.com</a>
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+export async function sendAbandonedCartEmail({
+  customerEmail,
+  customerName,
+  items,
+  recoveryUrl,
+  couponCode = 'NATALE30',
+}: {
+  customerEmail: string;
+  customerName?: string | null;
+  items: AbandonedCartEmailItem[];
+  recoveryUrl?: string;
+  couponCode?: string;
+}) {
+  const html = buildAbandonedCartEmailHtml({
+    customerName,
+    items,
+    recoveryUrl,
+    couponCode,
+  });
+
+  return await sendEmail({
+    to: customerEmail,
+    subject: 'Il tuo cofanetto Isabel Pepe + un ulteriore -10% riservato per Natale',
+    html,
+  });
 }
 

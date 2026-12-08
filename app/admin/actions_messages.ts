@@ -2,12 +2,14 @@
 
 import { supabaseAdmin } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
+import { requireAdminSession } from '@/lib/auth-guard';
 import type { SupportMessage, SupportMessageStatus } from '@/types/support';
 
 const VALID_STATUSES: readonly SupportMessageStatus[] = ['unread', 'pending', 'replied', 'closed'] as const;
 
 export async function getSupportMessages(): Promise<SupportMessage[]> {
   try {
+    await requireAdminSession();
     const { data, error } = await supabaseAdmin
       .from('support_messages')
       .select('*')
@@ -30,6 +32,7 @@ export async function updateMessageStatus(
   status: string
 ): Promise<{ success: boolean; status?: SupportMessageStatus; error?: string }> {
   try {
+    await requireAdminSession();
     if (!id || typeof id !== 'string') {
       return { success: false, error: 'ID messaggio mancante o non valido' };
     }
@@ -73,6 +76,7 @@ export async function deleteMessage(
   id: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    await requireAdminSession();
     if (!id || typeof id !== 'string') {
       return { success: false, error: 'ID messaggio mancante o non valido' };
     }

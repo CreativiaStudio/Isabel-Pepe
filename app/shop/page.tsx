@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import ProductCard from '@/components/ProductCard';
+import ShopViewTracker from '@/components/ShopViewTracker';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 
@@ -12,7 +13,7 @@ const categorySeo: Record<string, { title: string; desc: string; h1: string; int
   },
   Orecchini: {
     title: 'Orecchini Ipoallergenici di Luce in Oro 18K & Rodio',
-    desc: 'Cerchi, pendenti e punti luce ipoallergenici in Argento 925 e Oro 18K. Brillantezza inalterabile ed eleganza per pelli sensibili. Cofanetto velluto incluso.',
+    desc: 'Cerchi, pendenti e punti luce ipoallergenici in Argento 925 e Oro 18K. Brillantezza inalterabile ed eleganza per pelli sensibili. Cofanetto regalo luxury incluso.',
     h1: 'Orecchini di Pura Luce',
     intro: 'Scintille delicate per ogni giorno: orecchini anallergici in Argento 925 con doppio scudo protettivo per una brillantezza eterna.',
   },
@@ -59,7 +60,7 @@ export async function generateMetadata({
   return {
     title: 'Collezione Gioielli Demi-Fine | Idee Regalo Donna & Parure',
     description:
-      'Esplora l\'intera collezione di gioielli demi-fine Isabel Pepe: solitari, collane punto luce, orecchini e bracciali tennis in Oro 18K. Cofanetto luxury in velluto in omaggio.',
+      'Esplora l\'intera collezione Isabel Pepe demi-fine: solitari, collane punto luce, orecchini e bracciali tennis in Oro 18K. Cofanetto regalo rigido luxury in omaggio.',
     openGraph: {
       title: 'Collezione Completa Gioielli Demi-Fine | Isabel Pepe',
       description:
@@ -184,6 +185,7 @@ export default async function ShopPage({
 
         </div>
       </div>
+      <ShopViewTracker category={categoryFilter} products={products || []} />
     </div>
   );
 }

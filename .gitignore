@@ -50,3 +50,8 @@ public/Video per Hero/
 
 
 
+
+.vercel
+.env*
+
+_media_staging/

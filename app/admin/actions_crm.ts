@@ -2,8 +2,10 @@
 
 import { supabaseAdmin } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
+import { requireAdminSession } from '@/lib/auth-guard';
 
 export async function getCustomers() {
+  await requireAdminSession();
   const { data, error } = await supabaseAdmin
     .from('customers')
     .select('*')
@@ -17,6 +19,7 @@ export async function getCustomers() {
 }
 
 export async function updateCustomerNotes(id: string, internalNotes: string) {
+  await requireAdminSession();
   const { error } = await supabaseAdmin
     .from('customers')
     .update({ internal_notes: internalNotes })
@@ -32,6 +35,7 @@ export async function updateCustomerNotes(id: string, internalNotes: string) {
 }
 
 export async function updateCustomerTags(id: string, tags: string[]) {
+  await requireAdminSession();
   const { error } = await supabaseAdmin
     .from('customers')
     .update({ tags: tags })

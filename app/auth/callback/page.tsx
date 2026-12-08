@@ -5,10 +5,19 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/utils/supabase/client';
 import { Sparkles } from 'lucide-react';
 
+function sanitizeNextPath(raw?: string | null): string {
+  if (!raw || typeof raw !== 'string') return '/account';
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\') || /[\r\n\0]/.test(trimmed)) {
+    return '/account';
+  }
+  return trimmed;
+}
+
 function CallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams?.get('next') || '/account';
+  const next = sanitizeNextPath(searchParams?.get('next'));
   const supabase = createClient();
   const [statusText, setStatusText] = useState('Autenticazione in corso nel tuo Atelier...');
 

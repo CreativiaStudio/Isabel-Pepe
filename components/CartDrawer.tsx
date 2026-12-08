@@ -6,13 +6,14 @@ import { X, Trash2, ShoppingBag, Gift } from 'lucide-react';
 import { loadStripe } from '@stripe/stripe-js';
 import { trackAnalyticsEvent, trackBeginCheckout } from '@/lib/analytics-events';
 import { getOrCreateSessionId } from '@/lib/session';
+import { getMetaCookies, hasMarketingConsent, trackEcommerceEvent } from '@/lib/tracking';
 import PackagingModal from './PackagingModal';
 
 // Assicurati che in .env.local ci sia NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '');
 
 export default function CartDrawer() {
-  const { items, isOpen, setIsOpen, removeItem, updateQuantity } = useCartStore();
+  const { items, isOpen, setIsOpen, removeItem, updateQuantity, hydrateCart } = useCartStore();
   const [loading, setLoading] = useState(false);
   const [isPackagingModalOpen, setIsPackagingModalOpen] = useState(false);
 
@@ -22,24 +23,93 @@ export default function CartDrawer() {
   const [customerName, setCustomerName] = useState('');
   const [isEditingDetails, setIsEditingDetails] = useState(false);
   const [isIdentified, setIsIdentified] = useState(false);
+  const [recoveredViaEmail, setRecoveredViaEmail] = useState(false);
+  const [leadError, setLeadError] = useState('');
+  const [unlockingLead, setUnlockingLead] = useState(false);
+  const handledRecoveryTokenRef = React.useRef<string | null>(null);
   
   const [promoCode, setPromoCode] = useState('');
   const [appliedDiscount, setAppliedDiscount] = useState<{ code: string, amount: number, percent: number } | null>(null);
+  const [couponDismissed, setCouponDismissed] = useState(false);
+  const [showAltPromoInput, setShowAltPromoInput] = useState(false);
   const [promoError, setPromoError] = useState('');
   const [applyingPromo, setApplyingPromo] = useState(false);
+  const [stockLimitHitIds, setStockLimitHitIds] = useState<Record<string, boolean>>({});
 
-  // Auto-riconoscimento istantaneo dell'utente da localStorage e Database Identity
+  const isValidLeadData = (name: string, email: string) => {
+    const cleanEmail = email.trim();
+    return name.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
+  };
+
+  const getLeadValidationError = (name: string, email: string) => {
+    if (name.trim().length < 2) return 'Inserisci il tuo nome e cognome';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Inserisci un indirizzo email valido';
+    return '';
+  };
+
+  React.useEffect(() => {
+    if (!isOpen) {
+      setStockLimitHitIds({});
+    }
+  }, [isOpen]);
+
+  // Ripristino istantaneo carrello e extra -10% (NATALE30) da link email ?recover=<token>
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('recover')?.trim();
+    if (!token || handledRecoveryTokenRef.current === token) return;
+    handledRecoveryTokenRef.current = token;
 
-    const savedEmail = localStorage.getItem('isabel_customer_email');
-    const savedPhone = localStorage.getItem('isabel_customer_phone');
-    const savedName = localStorage.getItem('isabel_customer_name');
+    fetch(`/api/cart/recover?token=${encodeURIComponent(token)}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!data?.success) return;
+        const recoveryCoupon = data.couponCode || 'NATALE30';
+        sessionStorage.setItem('isabel_recovery_coupon', recoveryCoupon);
+        setRecoveredViaEmail(true);
+        setCouponDismissed(false);
 
-    if (savedEmail) {
-      setCustomerEmail(savedEmail);
-      if (savedPhone) setCustomerPhone(savedPhone);
-      if (savedName) setCustomerName(savedName);
+        if (data.email) {
+          setCustomerEmail(data.email);
+          localStorage.setItem('isabel_customer_email', data.email);
+        }
+        if (data.phone) {
+          setCustomerPhone(data.phone);
+          localStorage.setItem('isabel_customer_phone', data.phone);
+        }
+        if (data.name) {
+          setCustomerName(data.name);
+          localStorage.setItem('isabel_customer_name', data.name);
+        }
+
+        setIsIdentified(true);
+        setShowEmailPrompt(false);
+        setIsEditingDetails(false);
+
+        if (Array.isArray(data.items) && data.items.length > 0) {
+          hydrateCart(data.items);
+        } else {
+          setIsOpen(true);
+        }
+      })
+      .catch(() => {});
+  }, [hydrateCart, setIsOpen]);
+
+  // Auto-riconoscimento istantaneo dell'utente da localStorage e Database Identity (mai sovrascrivere un link ?recover=)
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (new URLSearchParams(window.location.search).get('recover')) return;
+
+    const savedEmail = localStorage.getItem('isabel_customer_email') || '';
+    const savedPhone = localStorage.getItem('isabel_customer_phone') || '';
+    const savedName = localStorage.getItem('isabel_customer_name') || '';
+
+    if (savedEmail) setCustomerEmail(savedEmail);
+    if (savedPhone) setCustomerPhone(savedPhone);
+    if (savedName) setCustomerName(savedName);
+
+    if (isValidLeadData(savedName, savedEmail)) {
       setIsIdentified(true);
     }
 
@@ -48,20 +118,23 @@ export default function CartDrawer() {
       fetch(`/api/cart/identity?visitorId=${encodeURIComponent(visitorId)}`)
         .then(res => res.json())
         .then(data => {
-          if (data && data.identified && data.email) {
+          if (handledRecoveryTokenRef.current) return;
+          const nextName = data?.name || savedName;
+          const nextEmail = data?.email || savedEmail;
+          if (data?.email) {
             setCustomerEmail(data.email);
             localStorage.setItem('isabel_customer_email', data.email);
-            if (data.phone) {
-              setCustomerPhone(data.phone);
-              localStorage.setItem('isabel_customer_phone', data.phone);
-            }
-            if (data.name) {
-              setCustomerName(data.name);
-              localStorage.setItem('isabel_customer_name', data.name);
-            }
-            setIsIdentified(true);
-          } else if (data && data.name) {
+          }
+          if (data?.phone) {
+            setCustomerPhone(data.phone);
+            localStorage.setItem('isabel_customer_phone', data.phone);
+          }
+          if (data?.name) {
             setCustomerName(data.name);
+            localStorage.setItem('isabel_customer_name', data.name);
+          }
+          if (isValidLeadData(nextName, nextEmail)) {
+            setIsIdentified(true);
           }
         })
         .catch(() => {});
@@ -74,9 +147,151 @@ export default function CartDrawer() {
   const discountValue = appliedDiscount ? (appliedDiscount.amount > 0 ? appliedDiscount.amount : subtotal * (appliedDiscount.percent / 100)) : 0;
   const total = Math.max(0, subtotal - discountValue);
 
+  const hasCompleteLead = isValidLeadData(customerName, customerEmail);
+  const canUnlockDiscount = recoveredViaEmail || (isIdentified && hasCompleteLead);
+
+  // Applica automaticamente NATALE20 solo dopo inserimento di Nome + Email (o NATALE30 da recupero email)
+  React.useEffect(() => {
+    if (items.length === 0) return;
+    if (!canUnlockDiscount) {
+      if (appliedDiscount) setAppliedDiscount(null);
+      return;
+    }
+
+    const recoveryCode =
+      recoveredViaEmail || (typeof window !== 'undefined' && sessionStorage.getItem('isabel_recovery_coupon'))
+        ? sessionStorage.getItem('isabel_recovery_coupon') || 'NATALE30'
+        : null;
+    const autoCode = recoveryCode || 'NATALE20';
+
+    if (couponDismissed) return;
+    if (appliedDiscount && appliedDiscount.code === autoCode) return;
+    if (appliedDiscount && !recoveryCode) return;
+
+    let cancelled = false;
+    fetch('/api/coupons/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: autoCode, email: customerEmail || undefined }),
+    })
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!cancelled && ok && data?.success) {
+          setAppliedDiscount({
+            code: data.code,
+            amount: data.discount_amount,
+            percent: data.discount_percent,
+          });
+          setPromoCode(data.code);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [items.length, canUnlockDiscount, recoveredViaEmail, appliedDiscount, couponDismissed, customerEmail]);
+
+  // Sincronizzazione automatica carrello abbandonato appena il cliente ha compilato i dati
+  React.useEffect(() => {
+    if (!isOpen || items.length === 0 || !customerEmail || !customerEmail.includes('@')) return;
+    const timer = setTimeout(() => {
+      const visitorId = typeof window !== 'undefined' ? localStorage.getItem('isabel_visitor_id') : null;
+      const consentId = typeof window !== 'undefined' ? localStorage.getItem('isabel_consent_id') : null;
+      fetch('/api/cart/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items,
+          customerName,
+          customerEmail,
+          customerPhone,
+          visitorId,
+          consentId,
+        }),
+      }).catch(() => {});
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [isOpen, items, customerName, customerEmail, customerPhone]);
+
+  const unlockDiscountAndSyncLead = async (): Promise<boolean> => {
+    const err = getLeadValidationError(customerName, customerEmail);
+    if (err) {
+      setLeadError(err);
+      return false;
+    }
+    setLeadError('');
+    setUnlockingLead(true);
+    try {
+      const cleanName = customerName.trim();
+      const cleanEmail = customerEmail.trim();
+      const cleanPhone = customerPhone.trim();
+
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('isabel_customer_name', cleanName);
+        localStorage.setItem('isabel_customer_email', cleanEmail);
+        localStorage.setItem('isabel_customer_phone', cleanPhone);
+      }
+
+      const visitorId = typeof window !== 'undefined' ? localStorage.getItem('isabel_visitor_id') : null;
+      const consentId = typeof window !== 'undefined' ? localStorage.getItem('isabel_consent_id') : null;
+
+      await fetch('/api/cart/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items,
+          customerName: cleanName,
+          customerEmail: cleanEmail,
+          customerPhone: cleanPhone,
+          visitorId,
+          consentId,
+        }),
+      });
+
+      const recoveryCode = typeof window !== 'undefined' ? sessionStorage.getItem('isabel_recovery_coupon') : null;
+      const codeToApply = recoveryCode || 'NATALE20';
+      const couponRes = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: codeToApply, email: cleanEmail }),
+      });
+      const couponData = await couponRes.json();
+
+      setIsIdentified(true);
+      setIsEditingDetails(false);
+      setShowEmailPrompt(false);
+      setCouponDismissed(false);
+
+      if (couponRes.ok && couponData?.success) {
+        setAppliedDiscount({
+          code: couponData.code,
+          amount: couponData.discount_amount,
+          percent: couponData.discount_percent,
+        });
+        setPromoCode(couponData.code);
+        trackAnalyticsEvent('apply_coupon', {
+          coupon_code: couponData.code,
+          discount_amount: couponData.discount_amount,
+          discount_percent: couponData.discount_percent,
+        });
+      }
+
+      return true;
+    } catch {
+      setLeadError('Errore di connessione, riprova tra un attimo');
+      return false;
+    } finally {
+      setUnlockingLead(false);
+    }
+  };
+
   const handleApplyPromo = async () => {
-    if (!promoCode || !customerEmail) {
-      setPromoError('Inserisci email e codice promo');
+    if (!canUnlockDiscount) {
+      setPromoError('Inserisci Nome ed Email qui sopra per sbloccare lo sconto');
+      return;
+    }
+    if (!promoCode.trim()) {
+      setPromoError('Inserisci un codice promo');
       return;
     }
     setApplyingPromo(true);
@@ -85,10 +300,11 @@ export default function CartDrawer() {
       const res = await fetch('/api/coupons/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: promoCode, email: customerEmail }),
+        body: JSON.stringify({ code: promoCode.trim(), email: customerEmail || undefined }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        setCouponDismissed(false);
         setAppliedDiscount({
           code: data.code,
           amount: data.discount_amount,
@@ -112,6 +328,116 @@ export default function CartDrawer() {
     }
   };
 
+  const handleRemovePromo = () => {
+    setAppliedDiscount(null);
+    setPromoCode('');
+    setPromoError('');
+    setCouponDismissed(true);
+    setShowAltPromoInput(true);
+  };
+
+  const renderPromoAndTotals = () => (
+    <div className="space-y-2">
+      {/* Badge Sconto Automatico visibile su due righe dopo sblocco (zero parentesi spezzate) */}
+      {appliedDiscount ? (
+        <div className="bg-[#FAF3F0] border border-[#E6D1CA] px-3 py-2 rounded-sm flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-[#4A282D] font-medium">
+          <div className="min-w-0 leading-tight">
+            {appliedDiscount.code === 'NATALE30' ? (
+              <>
+                <div className="font-semibold">✓ Promo Recupero attiva: -30%</div>
+                <div className="text-[9px] text-[#8A5A5E] tracking-[0.1em] mt-0.5">
+                  (-20% + Extra -10% · {appliedDiscount.code})
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="font-semibold">
+                  ✓ Promo Natale attiva: -{appliedDiscount.percent > 0 ? `${appliedDiscount.percent}%` : `€${appliedDiscount.amount}`}
+                </div>
+                <div className="text-[9px] text-[#8A5A5E] tracking-[0.1em] mt-0.5">
+                  ({appliedDiscount.code})
+                </div>
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAltPromoInput((v) => !v)}
+            className="text-[#8A5A5E] hover:text-gray-900 underline ml-2 text-[9px] tracking-wider shrink-0"
+          >
+            {showAltPromoInput ? 'Chiudi' : 'Altro codice?'}
+          </button>
+        </div>
+      ) : canUnlockDiscount ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setShowAltPromoInput((v) => !v)}
+            className="text-[10px] text-[#8A5A5E] hover:text-gray-900 underline uppercase tracking-widest"
+          >
+            {showAltPromoInput ? 'Chiudi codice' : 'Hai un codice sconto?'}
+          </button>
+        </div>
+      ) : null}
+
+      {showAltPromoInput && (
+        <div>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              placeholder="CODICE ALTERNATIVO"
+              value={promoCode}
+              onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+              className="flex-1 border border-gray-200 px-3 py-1.5 text-xs focus:border-[#C0A09A] outline-none rounded-sm uppercase bg-white text-gray-900"
+            />
+            <button
+              type="button"
+              onClick={handleApplyPromo}
+              disabled={applyingPromo || !promoCode}
+              className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 text-[10px] uppercase tracking-widest rounded-sm disabled:opacity-50"
+            >
+              Applica
+            </button>
+            {appliedDiscount && (
+              <button
+                type="button"
+                onClick={handleRemovePromo}
+                className="text-[10px] text-gray-400 hover:text-red-500 px-1.5 uppercase"
+                title="Rimuovi coupon"
+              >
+                ×
+              </button>
+            )}
+          </div>
+          {promoError && <p className="text-red-500 text-[10px] mt-1 uppercase tracking-widest">{promoError}</p>}
+        </div>
+      )}
+
+      <div className="border-t border-gray-200 pt-2 space-y-1">
+        <div className="flex justify-between items-center text-gray-500">
+          <span className="font-sans text-[10px] uppercase tracking-widest">Subtotale</span>
+          <span className="font-serif text-sm">€{subtotal.toFixed(2)}</span>
+        </div>
+        {appliedDiscount && (
+          <div className="flex justify-between items-center text-[#8A5A5E] font-medium">
+            <span className="font-sans text-[10px] uppercase tracking-widest">
+              Sconto {appliedDiscount.code} (-{appliedDiscount.percent > 0 ? `${appliedDiscount.percent}%` : `€${appliedDiscount.amount}`})
+            </span>
+            <span className="font-serif text-sm">-€{discountValue.toFixed(2)}</span>
+          </div>
+        )}
+        <div className="flex justify-between items-center text-gray-500">
+          <span className="font-sans text-[10px] uppercase tracking-widest">Spedizione Express 48h</span>
+          <span className="font-sans text-[10px] uppercase tracking-wider text-green-600 font-semibold">Gratis</span>
+        </div>
+        <div className="flex justify-between items-center pt-0.5">
+          <span className="font-sans text-[11px] uppercase tracking-widest text-gray-900 font-bold">Totale</span>
+          <span className="font-serif text-xl text-gray-900">€{total.toFixed(2)}</span>
+        </div>
+      </div>
+    </div>
+  );
+
   const handleRemoveItem = (item: any) => {
     removeItem(item.id);
     trackAnalyticsEvent('remove_from_cart', {
@@ -123,24 +449,36 @@ export default function CartDrawer() {
   };
 
   const handleCheckout = async () => {
-    // Se l'utente non è identificato e non ha ancora aperto i campi di contatto
-    if (!isIdentified && !showEmailPrompt) {
-      setShowEmailPrompt(true);
-      return;
+    if (!canUnlockDiscount || isEditingDetails) {
+      const err = getLeadValidationError(customerName, customerEmail);
+      if (err) {
+        setLeadError(err);
+        setShowEmailPrompt(true);
+        return;
+      }
+      const unlocked = await unlockDiscountAndSyncLead();
+      if (!unlocked) return;
     }
 
     if (!customerEmail) {
-      alert("L'email è obbligatoria per inviare la ricevuta.");
+      setLeadError('Inserisci una email valida per procedere');
       setShowEmailPrompt(true);
       setIsEditingDetails(true);
       return;
     }
 
-    // Salva in localStorage per non chiederlo mai più
+    // Salva in localStorage per riconoscere l'utente
     if (typeof window !== 'undefined') {
-      localStorage.setItem('isabel_customer_email', customerEmail);
-      if (customerPhone) localStorage.setItem('isabel_customer_phone', customerPhone);
+      if (customerName) localStorage.setItem('isabel_customer_name', customerName.trim());
+      localStorage.setItem('isabel_customer_email', customerEmail.trim());
+      if (customerPhone) localStorage.setItem('isabel_customer_phone', customerPhone.trim());
     }
+
+    const effectiveCouponCode =
+      appliedDiscount?.code ||
+      (recoveredViaEmail || (typeof window !== 'undefined' && sessionStorage.getItem('isabel_recovery_coupon'))
+        ? sessionStorage.getItem('isabel_recovery_coupon') || 'NATALE30'
+        : 'NATALE20');
 
     // Funnel Milestone Event Hook: begin_checkout
     trackBeginCheckout({
@@ -148,6 +486,21 @@ export default function CartDrawer() {
       items_count: items.length,
       coupon_code: appliedDiscount?.code,
     });
+
+      const checkoutEventId = trackEcommerceEvent('begin_checkout', {
+      value: total,
+      coupon: effectiveCouponCode,
+      customerEmail,
+      customerPhone,
+      items: items.map((it) => ({
+        id: it.id,
+        name: it.name,
+        price: it.price,
+        quantity: it.quantity,
+      })),
+    });
+    const { fbp, fbc } = getMetaCookies();
+    const marketingConsent = hasMarketingConsent();
 
     setLoading(true);
     try {
@@ -161,6 +514,7 @@ export default function CartDrawer() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           items,
+          customerName,
           customerEmail,
           customerPhone,
           visitorId,
@@ -175,12 +529,20 @@ export default function CartDrawer() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           items, 
+          customerName,
           customerEmail, 
           customerPhone,
           visitorId,
           sessionId,
           consentId,
-          couponCode: appliedDiscount?.code 
+          couponCode: effectiveCouponCode,
+          tracking: {
+            event_id: checkoutEventId,
+            fbp,
+            fbc,
+            marketing_consent: marketingConsent,
+            client_user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+          },
         }),
       });
       const data = await response.json();
@@ -215,21 +577,21 @@ export default function CartDrawer() {
       <div className="relative w-full max-w-md h-full bg-white shadow-2xl flex flex-col transform transition-transform duration-500">
         
         {/* Header */}
-        <div className="px-6 py-6 border-b border-gray-100 flex items-center justify-between">
-          <h2 className="font-serif text-2xl tracking-widest text-gray-900 flex items-center gap-2">
-            <ShoppingBag size={24} strokeWidth={1} />
+        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between shrink-0">
+          <h2 className="font-serif text-xl tracking-widest text-gray-900 flex items-center gap-2">
+            <ShoppingBag size={20} strokeWidth={1.2} />
             CARRELLO
           </h2>
           <button 
             onClick={() => setIsOpen(false)} 
-            className="p-2 hover:bg-gray-100 rounded-full transition text-gray-400 hover:text-gray-900"
+            className="p-1.5 hover:bg-gray-100 rounded-full transition text-gray-400 hover:text-gray-900"
           >
             <X size={20} strokeWidth={1.5} />
           </button>
         </div>
 
-        {/* Lista Prodotti */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {/* Lista Prodotti (ampio spazio visibile) */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 min-h-[220px]">
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-4">
               <ShoppingBag size={48} strokeWidth={1} />
@@ -264,20 +626,33 @@ export default function CartDrawer() {
                   <div className="flex items-center gap-4 mt-4">
                     <div className="flex items-center border border-gray-200">
                       <button 
+                        type="button"
                         className="px-3 py-1 hover:bg-gray-50"
-                        onClick={() => updateQuantity(item.id, Math.max(1, item.quantity - 1))}
+                        onClick={() => {
+                          setStockLimitHitIds((prev) => ({ ...prev, [item.id]: false }));
+                          updateQuantity(item.id, Math.max(1, item.quantity - 1));
+                        }}
                       >-</button>
                       <span className="text-sm px-2">{item.quantity}</span>
                       <button 
-                        className={`px-3 py-1 ${item.quantity >= item.stock ? 'opacity-30 cursor-not-allowed' : 'hover:bg-gray-50'}`}
-                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                        disabled={item.quantity >= item.stock}
+                        type="button"
+                        className={`px-3 py-1 transition ${item.quantity >= item.stock ? 'opacity-40 cursor-not-allowed' : 'hover:bg-gray-50'}`}
+                        onClick={() => {
+                          if (item.quantity >= item.stock) {
+                            setStockLimitHitIds((prev) => ({ ...prev, [item.id]: true }));
+                            return;
+                          }
+                          setStockLimitHitIds((prev) => ({ ...prev, [item.id]: false }));
+                          updateQuantity(item.id, item.quantity + 1);
+                        }}
                       >+</button>
                     </div>
                   </div>
-                  {item.quantity >= item.stock && (
-                    <p className="text-[9px] text-red-500 uppercase mt-2 tracking-widest">
-                      Limite stock raggiunto
+                  {stockLimitHitIds[item.id] && item.quantity >= item.stock && (
+                    <p className="text-[10px] text-[#8A5A5E] uppercase mt-2 tracking-widest font-medium">
+                      {item.stock <= 1
+                        ? 'Ultimo pezzo disponibile'
+                        : `Disponibilità massima raggiunta (${item.stock} pz)`}
                     </p>
                   )}
                 </div>
@@ -286,183 +661,116 @@ export default function CartDrawer() {
           )}
         </div>
 
-        {/* Footer Checkout */}
+        {/* Footer Checkout (compatto per dare respiro ai prodotti) */}
         {items.length > 0 && (
-          <div className="border-t border-gray-100 p-6 bg-[#FAFAFA]">
-            {/* Se l'utente è già riconosciuto (Elena, Mario o cliente che ha già inserito dati) */}
-            {isIdentified && !isEditingDetails ? (
-              <div className="mb-4 space-y-3">
-                <div className="bg-[#FAF7F5] border border-[#EADFD9] p-3.5 rounded-sm flex items-center justify-between">
-                  <div>
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="inline-block w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                      <span className="font-serif text-xs text-gray-900 font-semibold tracking-wide">
-                        {customerName ? `Bentornato/a, ${customerName}!` : 'Cliente Riconosciuto/a'}
+          <div className="border-t border-gray-100 px-5 py-3.5 bg-[#FAFAFA] shrink-0">
+            {/* Lead Gate: Nome + Email richiesti per sbloccare il -20% (automatico se già identificato o da link email) */}
+            {canUnlockDiscount && !isEditingDetails ? (
+              <div className="mb-2.5 space-y-2">
+                <div className="bg-[#FAF7F5] border border-[#EADFD9] px-3 py-2 rounded-sm flex items-center justify-between">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
+                      <span className="font-serif text-xs text-gray-900 font-semibold tracking-wide truncate">
+                        {customerName ? `Bentornato/a, ${customerName}` : 'Cliente Riconosciuto'}
                       </span>
                     </div>
-                    <p className="font-sans text-[11px] text-gray-600 truncate max-w-[230px]">
-                      Ricevuta a: <span className="font-medium text-gray-900">{customerEmail}</span>
+                    <p className="font-sans text-[10px] text-gray-600 truncate max-w-[230px]">
+                      {customerEmail}{customerPhone ? ` · ${customerPhone}` : ''}
                     </p>
                   </div>
                   <button 
                     type="button"
                     onClick={() => setIsEditingDetails(true)}
-                    className="text-[10px] text-[#C0A09A] hover:text-gray-900 underline uppercase tracking-widest font-semibold transition-colors"
+                    className="text-[10px] text-[#C0A09A] hover:text-gray-900 underline uppercase tracking-widest font-semibold transition-colors shrink-0"
                   >
                     Modifica
                   </button>
                 </div>
 
-                {/* Promo Code Quick Dropdown */}
-                <div>
-                  <div className="flex gap-2">
-                    <input 
-                      type="text" 
-                      placeholder="INSERISCI COUPON" 
-                      value={promoCode}
-                      onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                      className="flex-1 border border-gray-200 px-3 py-1.5 text-xs focus:border-[#C0A09A] outline-none rounded-sm transition-colors uppercase bg-white text-gray-900 placeholder:text-gray-500 font-normal"
-                    />
-                    <button 
-                      onClick={handleApplyPromo}
-                      disabled={applyingPromo || !promoCode}
-                      className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 text-[10px] uppercase tracking-widest rounded-sm transition-colors disabled:opacity-50"
-                    >
-                      Applica
-                    </button>
-                  </div>
-                  {promoError && <p className="text-red-500 text-[10px] mt-1 uppercase tracking-widest">{promoError}</p>}
-                  {appliedDiscount && (
-                    <p className="text-green-600 text-[10px] mt-1 uppercase tracking-widest flex items-center gap-1">
-                      ✓ Coupon applicato: -{appliedDiscount.percent > 0 ? `${appliedDiscount.percent}%` : `€${appliedDiscount.amount}`}
-                    </p>
-                  )}
-                </div>
-
-                {/* Riepilogo Totali */}
-                <div className="border-t border-gray-200 pt-3 mt-1 space-y-1.5">
-                  <div className="flex justify-between items-center text-gray-500">
-                    <span className="font-sans text-[11px] uppercase tracking-widest">Spedizione Express 48h</span>
-                    <span className="font-sans text-xs uppercase tracking-wider text-green-600 font-semibold">Gratis</span>
-                  </div>
-                  {appliedDiscount && (
-                    <div className="flex justify-between items-center text-green-600">
-                      <span className="font-sans text-[11px] uppercase tracking-widest">Sconto ({appliedDiscount.code})</span>
-                      <span className="font-serif text-base">-€{discountValue.toFixed(2)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-center pt-1">
-                    <span className="font-sans text-[11px] uppercase tracking-widest text-gray-900 font-bold">Totale</span>
-                    <span className="font-serif text-2xl text-gray-900">€{total.toFixed(2)}</span>
-                  </div>
-                </div>
-              </div>
-            ) : showEmailPrompt || isEditingDetails ? (
-              <div className="mb-6 space-y-4 animate-in slide-in-from-bottom-2 duration-300">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h3 className="font-serif text-lg text-gray-900 mb-1">A chi intestiamo l'ordine?</h3>
-                    <p className="font-sans text-[10px] text-gray-500 uppercase tracking-widest">Riceverai qui la conferma e il tracciamento</p>
-                  </div>
-                  {isIdentified && (
-                    <button 
-                      type="button" 
-                      onClick={() => setIsEditingDetails(false)}
-                      className="text-[10px] text-gray-400 hover:text-gray-900 uppercase tracking-widest underline"
-                    >
-                      Annulla
-                    </button>
-                  )}
-                </div>
-                
-                <input 
-                  type="email" 
-                  required
-                  placeholder="La tua email *" 
-                  value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
-                  className="w-full border border-gray-200 px-4 py-3 text-sm focus:border-[#C0A09A] outline-none rounded-sm transition-colors bg-white text-gray-900 placeholder:text-gray-500 placeholder:opacity-100 font-normal"
-                />
-                <input 
-                  type="tel" 
-                  placeholder="Cellulare (opzionale - per SMS corriere)" 
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  className="w-full border border-gray-200 px-4 py-3 text-sm focus:border-[#C0A09A] outline-none rounded-sm transition-colors bg-white text-gray-900 placeholder:text-gray-500 placeholder:opacity-100 font-normal"
-                />
-
-                {/* Promo Code Section */}
-                <div className="pt-2">
-                  <p className="font-sans text-[10px] text-gray-500 uppercase tracking-widest mb-2">Hai un codice sconto?</p>
-                  <div className="flex gap-2">
-                    <input 
-                      type="text" 
-                      placeholder="INSERISCI COUPON" 
-                      value={promoCode}
-                      onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                      className="flex-1 border border-gray-200 px-4 py-2 text-sm focus:border-[#C0A09A] outline-none rounded-sm transition-colors uppercase bg-white text-gray-900 placeholder:text-gray-500 placeholder:opacity-100 font-normal"
-                    />
-                    <button 
-                      onClick={handleApplyPromo}
-                      disabled={applyingPromo || !promoCode}
-                      className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 text-xs uppercase tracking-widest rounded-sm transition-colors disabled:opacity-50"
-                    >
-                      Applica
-                    </button>
-                  </div>
-                  {promoError && <p className="text-red-500 text-[10px] mt-1 uppercase tracking-widest">{promoError}</p>}
-                  {appliedDiscount && (
-                    <p className="text-green-600 text-[10px] mt-1 uppercase tracking-widest flex items-center gap-1">
-                      ✓ Coupon applicato: -{appliedDiscount.percent > 0 ? `${appliedDiscount.percent}%` : `€${appliedDiscount.amount}`}
-                    </p>
-                  )}
-                </div>
-
-                <div className="border-t border-gray-200 pt-4 mt-2">
-                  <div className="flex justify-between items-center mb-2 text-gray-500">
-                    <span className="font-sans text-[11px] uppercase tracking-widest">Subtotale</span>
-                    <span className="font-serif text-lg">€{subtotal.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between items-center mb-2 text-gray-500">
-                    <span className="font-sans text-[11px] uppercase tracking-widest">Spedizione Express 48h</span>
-                    <span className="font-sans text-xs uppercase tracking-wider text-green-600 font-semibold">Gratis</span>
-                  </div>
-                  {appliedDiscount && (
-                    <div className="flex justify-between items-center mb-2 text-green-600">
-                      <span className="font-sans text-[11px] uppercase tracking-widest">Sconto ({appliedDiscount.code})</span>
-                      <span className="font-serif text-lg">-€{discountValue.toFixed(2)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-center mb-4">
-                    <span className="font-sans text-[11px] uppercase tracking-widest text-gray-900 font-bold">Totale</span>
-                    <span className="font-serif text-2xl text-gray-900">€{total.toFixed(2)}</span>
-                  </div>
-                </div>
-
+                {renderPromoAndTotals()}
               </div>
             ) : (
-              <div className="mb-6 space-y-2">
-                <div className="flex justify-between items-center text-gray-500">
-                  <span className="font-sans text-[11px] uppercase tracking-widest">Spedizione Express 48h</span>
-                  <span className="font-sans text-xs uppercase tracking-wider text-green-600 font-semibold">Sempre Gratuita</span>
+              <div className="mb-3 space-y-2 animate-in slide-in-from-bottom-2 duration-300">
+                <div className="bg-[#FAF3F0] border border-[#E6D1CA] px-3 py-2.5 rounded-sm space-y-2">
+                  <div className="flex justify-between items-center gap-2">
+                    <div>
+                      <h3 className="font-serif text-xs font-semibold text-[#4A282D] uppercase tracking-wider">
+                        {isEditingDetails ? 'Aggiorna i tuoi dati' : 'Sblocca il -20% Promo Natale'}
+                      </h3>
+                      <p className="font-sans text-[10px] text-[#6E494E] mt-0.5">
+                        Inserisci Nome ed Email per applicare lo sconto al carrello:
+                      </p>
+                    </div>
+                    {isEditingDetails && canUnlockDiscount && (
+                      <button 
+                        type="button" 
+                        onClick={() => {
+                          setIsEditingDetails(false);
+                          setLeadError('');
+                        }}
+                        className="text-[10px] text-gray-500 hover:text-gray-900 uppercase tracking-widest underline shrink-0"
+                      >
+                        Annulla
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="Nome e Cognome *" 
+                      value={customerName}
+                      onChange={(e) => {
+                        setCustomerName(e.target.value);
+                        if (leadError) setLeadError('');
+                      }}
+                      className="w-full border border-[#DFC9C2] px-2.5 py-1.5 text-xs focus:border-[#8A5A5E] outline-none rounded-sm bg-white text-gray-900 placeholder:text-gray-500"
+                    />
+                    <input 
+                      type="email" 
+                      required
+                      placeholder="La tua email *" 
+                      value={customerEmail}
+                      onChange={(e) => {
+                        setCustomerEmail(e.target.value);
+                        if (leadError) setLeadError('');
+                      }}
+                      className="w-full border border-[#DFC9C2] px-2.5 py-1.5 text-xs focus:border-[#8A5A5E] outline-none rounded-sm bg-white text-gray-900 placeholder:text-gray-500"
+                    />
+                  </div>
+
+                  {leadError && (
+                    <p className="text-[10px] text-[#9E2A2B] font-medium">
+                      {leadError}
+                    </p>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={unlockDiscountAndSyncLead}
+                    disabled={unlockingLead}
+                    className="w-full bg-[#8A5A5E] hover:bg-[#70464A] text-white uppercase tracking-widest text-[10px] py-2 rounded-sm font-medium transition disabled:opacity-60"
+                  >
+                    {unlockingLead ? 'Applicazione in corso...' : isEditingDetails ? 'Salva Dati e Aggiorna Sconto' : 'Sblocca -20% e Salva Carrello'}
+                  </button>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="font-sans text-[11px] uppercase tracking-widest text-gray-500">Subtotale</span>
-                  <span className="font-serif text-2xl text-gray-900">€{subtotal.toFixed(2)}</span>
-                </div>
+
+                {renderPromoAndTotals()}
               </div>
             )}
             
             {/* Banner Cofanetto Luxury Incluso */}
-            <div className="bg-[#FAF7F5] border border-[#EADFD9] p-3 rounded-sm flex items-center justify-between text-xs text-gray-700 mb-4 shadow-2xs">
-              <div className="flex items-center gap-2">
-                <Gift size={16} className="text-[#8A5E58] shrink-0" />
-                <span className="font-sans text-[11px] text-gray-800 font-medium">Cofanetto Regalo Luxury & Panno inclusi</span>
+            <div className="bg-[#FAF7F5] border border-[#EADFD9] px-3 py-2 rounded-sm flex items-center justify-between text-xs text-gray-700 mb-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <Gift size={14} className="text-[#8A5E58] shrink-0" />
+                <span className="font-sans text-[10px] text-gray-800 font-medium truncate">Cofanetto Regalo Luxury & Panno inclusi</span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsPackagingModalOpen(true)}
-                className="text-[10px] uppercase tracking-wider text-[#8A5E58] hover:text-[#1A1A1A] font-bold underline transition-colors cursor-pointer shrink-0 ml-2"
+                className="text-[9px] uppercase tracking-wider text-[#8A5E58] hover:text-[#1A1A1A] font-bold underline transition-colors cursor-pointer shrink-0 ml-2"
               >
                 Vedi Foto ➔
               </button>
@@ -470,31 +778,27 @@ export default function CartDrawer() {
 
             <button 
               onClick={handleCheckout}
-              disabled={loading}
-              className="w-full bg-[#1A1A1A] hover:bg-black text-white uppercase tracking-widest text-sm py-4 rounded transition duration-300 font-medium disabled:opacity-50 shadow-md hover:shadow-lg"
+              disabled={loading || unlockingLead}
+              className="w-full bg-[#1A1A1A] hover:bg-black text-white uppercase tracking-widest text-xs py-3.5 rounded transition duration-300 font-medium disabled:opacity-50 shadow-md"
             >
-              {loading ? 'Elaborazione...' : isIdentified && !isEditingDetails ? '⚡ Procedi al Pagamento (1-Clic)' : showEmailPrompt ? 'Procedi al Pagamento Sicuro' : 'Vai alla Cassa (Checkout Sicuro)'}
+              {loading
+                ? 'Elaborazione...'
+                : canUnlockDiscount && !isEditingDetails
+                  ? `⚡ Procedi al Pagamento (${appliedDiscount ? `-${appliedDiscount.percent}%` : '1-Clic'})`
+                  : 'Sblocca -20% e Vai alla Cassa'}
             </button>
-            <div className="flex flex-col items-center justify-center gap-3 mt-5">
-              <span className="text-[9px] uppercase tracking-widest text-gray-500">Paga in 3 comode rate con</span>
-              <div className="flex items-center gap-2">
-                {/* Badge PayPal */}
-                <span className="bg-[#003087] text-white italic font-bold px-3 py-1 rounded text-[10px] tracking-wide shadow-sm">
-                  PayPal
-                </span>
-                {/* Badge Klarna */}
-                <span className="bg-[#FFB3C7] text-black font-bold px-3 py-1 rounded-full text-[10px] tracking-wide shadow-sm">
-                  Klarna.
-                </span>
-                {/* Badge Scalapay */}
-                <span className="bg-[#FCE5E7] text-[#D81E5B] font-bold px-3 py-1 rounded-full text-[10px] tracking-wide shadow-sm">
-                  scalapay
-                </span>
-              </div>
+            <div className="flex items-center justify-center gap-2 mt-2.5">
+              <span className="text-[9px] uppercase tracking-wider text-gray-500">3 rate:</span>
+              <span className="bg-[#003087] text-white italic font-bold px-2 py-0.5 rounded text-[9px] tracking-wide">
+                PayPal
+              </span>
+              <span className="bg-[#FFB3C7] text-black font-bold px-2 py-0.5 rounded-full text-[9px] tracking-wide">
+                Klarna.
+              </span>
+              <span className="bg-[#FCE5E7] text-[#D81E5B] font-bold px-2 py-0.5 rounded-full text-[9px] tracking-wide">
+                scalapay
+              </span>
             </div>
-            <p className="text-[9px] text-center text-gray-400 mt-4 uppercase tracking-widest">
-              Spedizione e tasse calcolate al checkout
-            </p>
           </div>
         )}
       </div>

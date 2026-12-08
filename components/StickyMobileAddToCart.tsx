@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useCartStore } from '@/store/cart';
 import { ShoppingBag } from 'lucide-react';
 import { trackAnalyticsEvent } from '@/lib/analytics-events';
+import { trackEcommerceEvent } from '@/lib/tracking';
 
 type Props = {
   product: {
@@ -23,7 +24,8 @@ export default function StickyMobileAddToCart({ product }: Props) {
   const [isVisible, setIsVisible] = useState(false);
 
   const currentQuantityInCart = items.find(item => item.id === product.id)?.quantity || 0;
-  const isOutOfStock = currentQuantityInCart >= product.stock || product.stock === 0;
+  const isSoldOut = product.stock === 0;
+  const isAlreadyMaxInCart = !isSoldOut && currentQuantityInCart >= product.stock;
   const finalPrice = product.discount_price || product.price;
 
   useEffect(() => {
@@ -41,7 +43,11 @@ export default function StickyMobileAddToCart({ product }: Props) {
   }, []);
 
   const handleAddToCart = () => {
-    if (isOutOfStock) return;
+    if (isSoldOut) return;
+    if (isAlreadyMaxInCart) {
+      toggleCart();
+      return;
+    }
     addItem({
       id: product.id,
       name: product.name,
@@ -59,6 +65,20 @@ export default function StickyMobileAddToCart({ product }: Props) {
       product_category: product.category || null,
       price: finalPrice,
       quantity: 1,
+    });
+
+    trackEcommerceEvent('add_to_cart', {
+      value: finalPrice,
+      items: [
+        {
+          id: product.id,
+          name: product.name,
+          price: finalPrice,
+          quantity: 1,
+          category: product.category,
+          slug: product.slug,
+        },
+      ],
     });
 
     toggleCart(); // Apre automaticamente il carrello drawer per feedback immediato
@@ -90,15 +110,17 @@ export default function StickyMobileAddToCart({ product }: Props) {
         {/* Bottone Aggiungi */}
         <button
           onClick={handleAddToCart}
-          disabled={isOutOfStock}
+          disabled={isSoldOut}
           className={`px-5 sm:px-6 py-3 rounded-xl text-xs font-medium uppercase tracking-[0.18em] transition-all duration-300 flex items-center gap-2 whitespace-nowrap active:scale-95 ${
-            isOutOfStock
+            isSoldOut
               ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
               : 'bg-gradient-to-r from-[#C0A09A] via-[#B8938C] to-[#A8827B] hover:from-[#B8938C] hover:via-[#A8827B] text-white shadow-[0_6px_20px_-2px_rgba(192,160,154,0.55)] border border-white/30'
           }`}
         >
           <ShoppingBag size={14} className="drop-shadow-sm" />
-          <span className="drop-shadow-sm font-medium">{isOutOfStock ? 'Esaurito' : 'Aggiungi'}</span>
+          <span className="drop-shadow-sm font-medium">
+            {isSoldOut ? 'Esaurito' : (isAlreadyMaxInCart ? 'Nel Carrello' : 'Aggiungi')}
+          </span>
         </button>
 
       </div>

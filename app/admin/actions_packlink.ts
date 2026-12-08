@@ -4,12 +4,14 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
 import { createPacklinkDraft, getPacklinkShipmentDetails, getPacklinkLabelUrl } from '@/lib/packlink';
 import { sendShippingConfirmationEmail } from '@/lib/email';
+import { requireAdminSession } from '@/lib/auth-guard';
 
 /**
  * Crea una spedizione bozza su Packlink PRO per l'ordine fornito
  */
 export async function createPacklinkShipmentAction(orderId: string) {
   try {
+    await requireAdminSession();
     const { data: order, error } = await supabaseAdmin
       .from('orders')
       .select('*')
@@ -56,6 +58,7 @@ export async function createPacklinkShipmentAction(orderId: string) {
  */
 export async function syncPacklinkShipmentAction(orderId: string, reference: string) {
   try {
+    await requireAdminSession();
     const shipment = await getPacklinkShipmentDetails(reference);
 
     if (!shipment) {

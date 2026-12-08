@@ -6,6 +6,7 @@ import { ShoppingBag, Heart } from 'lucide-react';
 import { useCartStore } from '@/store/cart';
 import { useWishlistStore } from '@/store/wishlist';
 import { trackAnalyticsEvent } from '@/lib/analytics-events';
+import { trackEcommerceEvent } from '@/lib/tracking';
 
 type Product = {
   id: string;
@@ -21,7 +22,7 @@ type Product = {
 };
 
 export default function ProductCard({ product }: { product: Product }) {
-  const { addItem, items } = useCartStore();
+  const { addItem, items, setIsOpen } = useCartStore();
   const { toggleItem, hasItem } = useWishlistStore();
   
   const [activeImageIndex, setActiveImageIndex] = useState<0 | 1>(0);
@@ -39,7 +40,7 @@ export default function ProductCard({ product }: { product: Product }) {
     e.stopPropagation();
     
     if (isOutOfStock) {
-      alert("Hai raggiunto il limite di stock per questo prodotto.");
+      if (product.stock > 0) setIsOpen(true);
       return;
     }
     
@@ -62,6 +63,20 @@ export default function ProductCard({ product }: { product: Product }) {
       product_category: product.category,
       price: finalPrice,
       quantity: 1,
+    });
+
+    trackEcommerceEvent('add_to_cart', {
+      value: finalPrice,
+      items: [
+        {
+          id: product.id,
+          name: product.name,
+          price: finalPrice,
+          quantity: 1,
+          category: product.category,
+          slug: product.slug,
+        },
+      ],
     });
   };
 
@@ -155,13 +170,37 @@ export default function ProductCard({ product }: { product: Product }) {
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            const willAdd = !isFavorite;
+            const effectivePrice = product.discount_price || product.price;
             toggleItem({
               id: product.id,
               name: product.name,
-              price: product.discount_price || product.price,
+              price: effectivePrice,
               image: product.image_primary,
               slug: product.slug,
             });
+            if (willAdd) {
+              trackAnalyticsEvent('add_to_wishlist', {
+                product_id: product.id,
+                product_name: product.name,
+                product_slug: product.slug,
+                product_category: product.category,
+                price: effectivePrice,
+              });
+              trackEcommerceEvent('add_to_wishlist', {
+                value: effectivePrice,
+                items: [
+                  {
+                    id: product.id,
+                    name: product.name,
+                    price: effectivePrice,
+                    quantity: 1,
+                    category: product.category,
+                    slug: product.slug,
+                  },
+                ],
+              });
+            }
           }}
           className={`absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer ${
             isFavorite 

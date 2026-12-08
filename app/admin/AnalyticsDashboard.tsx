@@ -248,11 +248,20 @@ export default function AnalyticsDashboard({
     lines.push(`Tasso di Conversione E-Commerce,${summary?.conversion_rate || 0}%`);
     lines.push('');
 
+    const escapeCsv = (val: any): string => {
+      if (val === null || val === undefined) return '""';
+      let raw = String(val);
+      if (/^[=+\-@\t\r]/.test(raw)) {
+        raw = `'${raw}`;
+      }
+      return `"${raw.replace(/"/g, '""')}"`;
+    };
+
     // Section 2: Channels
     lines.push('--- ATTRIBUZIONE CANALI DI TRAFFICO ---');
     lines.push('Canale,Visitatori,Sessioni,Pagine/Sessione,Rimbalzo (%),Ordini,Fatturato (€),Conv. Rate (%)');
     channels.forEach((c) => {
-      lines.push(`"${c.channel}",${c.unique_visitors},${c.sessions},${c.pages_per_session},${c.bounce_rate}%,${c.orders},${c.revenue},${c.conversion_rate}%`);
+      lines.push(`${escapeCsv(c.channel)},${c.unique_visitors},${c.sessions},${c.pages_per_session},${c.bounce_rate}%,${c.orders},${c.revenue},${c.conversion_rate}%`);
     });
     lines.push('');
 
@@ -260,7 +269,7 @@ export default function AnalyticsDashboard({
     lines.push('--- TOP PAGINE ESPLORATE ---');
     lines.push('Percorso (URL),Visualizzazioni,Visitatori Unici,Permanenza (sec),Rimbalzo (%)');
     topPages.slice(0, 25).forEach((p) => {
-      lines.push(`"${p.path}",${p.views_count},${p.unique_visitors},${p.avg_time_seconds},${p.bounce_rate}%`);
+      lines.push(`${escapeCsv(p.path)},${p.views_count},${p.unique_visitors},${p.avg_time_seconds},${p.bounce_rate}%`);
     });
     lines.push('');
 
@@ -268,7 +277,7 @@ export default function AnalyticsDashboard({
     lines.push('--- TOP CITTA ITALIANE ---');
     lines.push('Citta,Regione,Visitatori,Sessioni,Ordini,Fatturato (€)');
     geoCities.slice(0, 25).forEach((c) => {
-      lines.push(`"${c.city}","${c.region || 'N/A'}",${c.visitors_count},${c.sessions_count},${c.orders_count},${c.revenue}`);
+      lines.push(`${escapeCsv(c.city)},${escapeCsv(c.region || 'N/A')},${c.visitors_count},${c.sessions_count},${c.orders_count},${c.revenue}`);
     });
 
     const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + lines.join('\n');

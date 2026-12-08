@@ -31,8 +31,8 @@ export interface TikTokServerEventData {
  * Sends a server-side event to TikTok Events API (CAPI)
  */
 export async function sendTikTokServerEvent(eventData: TikTokServerEventData): Promise<{ success: boolean; data?: any; error?: string }> {
-  const pixelId = process.env.TIKTOK_PIXEL_ID || 'DAG6OCRC77UDHLL3O14G';
-  const accessToken = process.env.TIKTOK_EVENTS_API_ACCESS_TOKEN || '0d0636445445d6f762639f8405a1cf1c9acef9e7';
+  const pixelId = process.env.TIKTOK_PIXEL_ID?.trim();
+  const accessToken = process.env.TIKTOK_EVENTS_API_ACCESS_TOKEN?.trim();
 
   if (!pixelId || !accessToken) {
     console.warn('⚠️ TikTok Events API non configurata (Pixel ID o Access Token mancante)');

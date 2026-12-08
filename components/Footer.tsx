@@ -347,7 +347,7 @@ export default function Footer() {
             <div className="flex items-center gap-3">
               {/* Instagram */}
               <a 
-                href="https://instagram.com/isabelpepe" 
+                href="https://www.instagram.com/isabelpepe.official/" 
                 target="_blank" 
                 rel="noopener noreferrer" 
                 aria-label="Instagram Isabel Pepe"

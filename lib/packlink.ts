@@ -6,11 +6,17 @@ const BASE_URL = 'https://api.packlink.com/v1';
 
 export interface PacklinkAddress {
   name: string;
+  first_name?: string;
+  surname?: string;
+  last_name?: string;
   company?: string;
   street1: string;
   street2?: string;
   zip_code: string;
+  postal_code?: string;
+  zip?: string;
   city: string;
+  state?: string;
   country: string; // ISO 2 (es. 'IT')
   phone: string;
   email: string;
@@ -29,27 +35,91 @@ export interface CreateShipmentPayload {
   packages: PacklinkPackage[];
   from: PacklinkAddress;
   to: PacklinkAddress;
+  additional_data?: Record<string, any>;
 }
 
-// Mittente Predefinito per Isabel Pepe
+// Mittente Predefinito per Isabel Pepe (Separazione Nome/Cognome & CAP Garantiti)
 export const DEFAULT_SENDER: PacklinkAddress = {
-  name: 'Isabel Pepe',
-  company: 'Isabel Pepe Jewels',
-  street1: process.env.PACKLINK_SENDER_STREET || 'Via Sparano da Bari 50',
-  zip_code: process.env.PACKLINK_SENDER_ZIP || '70121',
-  city: process.env.PACKLINK_SENDER_CITY || 'Bari',
+  name: process.env.PACKLINK_SENDER_FIRST_NAME || 'Isabel',
+  first_name: process.env.PACKLINK_SENDER_FIRST_NAME || 'Isabel',
+  surname: process.env.PACKLINK_SENDER_LAST_NAME || 'Pepe',
+  last_name: process.env.PACKLINK_SENDER_LAST_NAME || 'Pepe',
+  company: process.env.PACKLINK_SENDER_COMPANY || 'Isabel Pepe',
+  street1: process.env.PACKLINK_SENDER_STREET || 'Atelier Isabel Pepe',
+  zip_code: process.env.PACKLINK_SENDER_ZIP || '84133',
+  city: process.env.PACKLINK_SENDER_CITY || 'Salerno',
   country: 'IT',
-  phone: process.env.PACKLINK_SENDER_PHONE || '+393400000000',
-  email: process.env.PACKLINK_SENDER_EMAIL || 'info@isabelpepe.com'
+  phone: process.env.PACKLINK_SENDER_PHONE || '+393663568373',
+  email: process.env.PACKLINK_SENDER_EMAIL || 'assistenza@isabelpepe.com'
 };
 
-// Pacco Standard Predefinito per i gioielli
+// Formatta l'indirizzo secondo lo standard rigoroso di Packlink PRO API
+function formatPacklinkAddress(addr: any): any {
+  const result: any = {
+    name: addr.first_name || addr.name || '',
+    surname: addr.surname || addr.last_name || '',
+    company: addr.company || '',
+    street1: addr.street1 || '',
+    street2: addr.street2 || '',
+    zip_code: String(addr.zip_code || addr.postal_code || addr.zip || '').trim(),
+    city: addr.city || '',
+    country: addr.country || 'IT',
+    phone: addr.phone || '',
+    email: addr.email || ''
+  };
+  // Nota: per l'Italia non inviare la sigla della provincia in 'state' (es. 'SP' o 'SA'),
+  // altrimenti il modulo di verifica a cascata di Packlink rifiuta il Paese/Città considerandolo non conforme.
+  if (addr.state && addr.country !== 'IT') {
+    result.state = addr.state;
+  }
+  return result;
+}
+
+// Pacco Standard Predefinito per i gioielli (Box Magnetico Rigido 30x20x8 cm - ASIN B0GFD6XWB6)
 export const DEFAULT_PACKAGE: PacklinkPackage = {
-  weight: 0.2, // 200 grammi
-  length: 15,  // 15 cm
-  width: 15,   // 15 cm
-  height: 5    // 5 cm
+  weight: 0.5, // 500 grammi (Box lusso + cofanetto + gioiello + certificato)
+  length: 30,  // 30 cm
+  width: 20,   // 20 cm
+  height: 8    // 8 cm (7.6 cm effettivi)
 };
+
+/**
+ * Risolve l'ID univoco Packlink (zip_code_id) e la postal_zone per garantire
+ * che l'interfaccia React di Packlink PRO pre-compili e validi Country e Città/CAP
+ * senza mostrare errori di campo obbligatorio.
+ */
+export async function resolvePacklinkLocation(country: string, postalCode: string, city?: string): Promise<{
+  postal_zone_id?: number | string;
+  postal_zone_name?: string;
+  zip_code_id?: string;
+}> {
+  if (!PACKLINK_API_KEY) return {};
+  try {
+    const q = encodeURIComponent(postalCode.trim());
+    const res = await fetch(`${BASE_URL}/locations/postalcodes?platform=PRO&platform_country=${country}&postalzone=113&q=${q}`, {
+      headers: { 'Authorization': PACKLINK_API_KEY }
+    });
+    if (!res.ok) return {};
+    const list = await res.json();
+    if (!Array.isArray(list) || list.length === 0) return {};
+
+    let match = list[0];
+    if (city && list.length > 1) {
+      const cityLower = city.trim().toLowerCase();
+      const exact = list.find((item: any) => item.city && item.city.toLowerCase() === cityLower);
+      if (exact) match = exact;
+    }
+
+    return {
+      postal_zone_id: match.postal_zone_id || 113,
+      postal_zone_name: match.state || 'Italia',
+      zip_code_id: match.id
+    };
+  } catch (err) {
+    console.warn('Errore risoluzione location Packlink:', err);
+    return {};
+  }
+}
 
 /**
  * Crea una spedizione bozza (Draft) su Packlink PRO
@@ -60,26 +130,66 @@ export async function createPacklinkDraft(order: any): Promise<{ reference?: str
   }
 
   const shippingAddr = order.shipping_address || {};
-  const recipientName = order.customer_name || `${shippingAddr.first_name || ''} ${shippingAddr.last_name || ''}`.trim() || 'Cliente';
+  
+  // Estrazione e separazione automatica Nome e Cognome per il destinatario
+  let firstName = (shippingAddr.first_name || '').trim();
+  let lastName = (shippingAddr.last_name || shippingAddr.surname || '').trim();
+
+  if (!firstName || !lastName) {
+    const fullName = (order.customer_name || `${firstName} ${lastName}`).trim();
+    const nameParts = fullName.split(/\s+/);
+    if (nameParts.length >= 2) {
+      firstName = firstName || nameParts[0];
+      lastName = lastName || nameParts.slice(1).join(' ');
+    } else {
+      firstName = firstName || fullName || 'Cliente';
+      lastName = lastName || 'IsabelPepe';
+    }
+  }
+
+  const postalCode = String(shippingAddr.postal_code || shippingAddr.zip_code || shippingAddr.zip || '00100').trim();
+  const city = shippingAddr.city || 'Roma';
+  const state = shippingAddr.state || shippingAddr.province || '';
   const recipientEmail = order.customer_email || 'cliente@isabelpepe.com';
 
   const recipient: PacklinkAddress = {
-    name: recipientName,
+    name: firstName,
+    first_name: firstName,
+    surname: lastName,
+    last_name: lastName,
+    company: shippingAddr.company || '',
     street1: shippingAddr.line1 || shippingAddr.street || 'Indirizzo non fornito',
     street2: shippingAddr.line2 || '',
-    zip_code: String(shippingAddr.postal_code || shippingAddr.zip || '00100'),
-    city: shippingAddr.city || 'Roma',
+    zip_code: postalCode,
+    city: city,
+    state: state,
     country: shippingAddr.country || 'IT',
     phone: shippingAddr.phone || order.customer_phone || '+393400000000',
     email: recipientEmail
   };
 
+  const firstItem = Array.isArray(order.items) && order.items.length > 0 ? order.items[0] : null;
+  const contentDescription = firstItem ? `${firstItem.name} ${firstItem.sku || ''}`.trim() : 'Gioielli Isabel Pepe';
+
+  // Risoluzione dinamica location destinatario per il frontend React di Packlink PRO
+  const toLocation = await resolvePacklinkLocation(recipient.country, recipient.zip_code, recipient.city);
+
   const payload: CreateShipmentPayload = {
-    content: 'Gioielli Isabel Pepe',
+    content: contentDescription,
     source: 'API_ISABEL_PEPE',
     packages: [DEFAULT_PACKAGE],
-    from: DEFAULT_SENDER,
-    to: recipient
+    from: formatPacklinkAddress(DEFAULT_SENDER),
+    to: formatPacklinkAddress(recipient),
+    additional_data: {
+      postal_zone_id_from: 113,
+      postal_zone_name_from: 'Italia',
+      zip_code_id_from: 'd186ebd4-b9b1-44a7-92e5-9edcfd3e52a6',
+      ...(toLocation.zip_code_id ? {
+        postal_zone_id_to: toLocation.postal_zone_id || 113,
+        postal_zone_name_to: toLocation.postal_zone_name || 'Italia',
+        zip_code_id_to: toLocation.zip_code_id
+      } : {})
+    }
   };
 
   try {

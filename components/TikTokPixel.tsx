@@ -3,6 +3,7 @@
 import Script from 'next/script';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { hasMarketingConsent } from '@/lib/tracking';
 
 declare global {
   interface Window {
@@ -23,7 +24,7 @@ export default function TikTokPixel() {
       return;
     }
 
-    if (typeof window !== 'undefined' && window.ttq) {
+    if (typeof window !== 'undefined' && window.ttq && hasMarketingConsent()) {
       window.ttq.page();
     }
   }, [pathname]);
@@ -39,8 +40,19 @@ export default function TikTokPixel() {
 var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=document.createElement("script")
 ;n.type="text/javascript",n.async=!0,n.src=r+"?sdkid="+e+"&lib="+t;e=document.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};
 
+  ttq.holdConsent();
   ttq.load('${TIKTOK_PIXEL_ID}');
-  ttq.page();
+  try {
+    var cRaw = localStorage.getItem('isabel_pepe_cookie_consent');
+    if (cRaw) {
+      var cParsed = JSON.parse(cRaw);
+      if (cParsed && cParsed.categories && cParsed.categories.marketing) {
+        ttq.grantConsent();
+        w.__ipTikTokPageSent = true;
+        ttq.page();
+      }
+    }
+  } catch (e) {}
 }(window, document, 'ttq');
         `,
       }}

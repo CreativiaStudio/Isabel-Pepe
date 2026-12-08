@@ -51,15 +51,15 @@ export function getOrganizationAndWebsiteSchema() {
         },
         image: `${BASE_URL}/Brand/chi_siamo_hero.jpg`,
         description:
-          'Atelier italiano di alta gioielleria demi-fine in Argento Sterling 925, placcatura Oro 18K a spessore (1.0µm) ed E-Coating nano-protettivo. Packaging luxury con cofanetto regalo incluso e donazione del 5% per la salvaguardia degli animali.',
+          'Isabel Pepe demi-fine: gioielli italiani in Argento Sterling 925, placcatura Oro 18K a spessore (1.0µm) ed E-Coating nano-protettivo. Packaging luxury con cofanetto regalo rigido incluso e donazione del 5% per la salvaguardia degli animali.',
         slogan: "L'Arte di Splendere",
         email: 'info@isabelpepe.com',
-        telephone: '+39 089 000000',
+        telephone: '+39 366 356 8373',
         address: {
           '@type': 'PostalAddress',
           addressLocality: 'Salerno',
           addressRegion: 'SA',
-          postalCode: '84100',
+          postalCode: '84133',
           addressCountry: 'IT',
         },
         geo: {
@@ -90,7 +90,7 @@ export function getOrganizationAndWebsiteSchema() {
         paymentAccepted:
           'Credit Card, Apple Pay, Google Pay, PayPal, Klarna, Scalapay',
         sameAs: [
-          'https://instagram.com/isabelpepe',
+          'https://www.instagram.com/isabelpepe.official/',
           'https://www.tiktok.com/@isabel.pepe88',
           'https://pinterest.com/isabelpepe',
           'https://facebook.com/isabelpepe',

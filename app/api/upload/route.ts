@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { uploadToR2 } from '@/lib/r2';
+import { verifyAdminAuth } from '@/lib/auth-guard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB limit
+const ALLOWED_FOLDERS = new Set(['products']);
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json',
@@ -12,6 +14,11 @@ const JSON_HEADERS = {
 };
 
 export async function POST(req: NextRequest) {
+  const auth = await verifyAdminAuth(req);
+  if (!auth.authorized) {
+    return auth.response;
+  }
+
   try {
     let formData: FormData;
     try {
@@ -44,7 +51,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const folder = folderRaw && folderRaw.trim() ? folderRaw.trim() : 'products';
+    const rawFolder = folderRaw && folderRaw.trim() ? folderRaw.trim().replace(/[^a-z0-9_-]/gi, '') : 'products';
+    const folder = ALLOWED_FOLDERS.has(rawFolder) ? rawFolder : 'products';
     const customName = customNameRaw && customNameRaw.trim() ? customNameRaw.trim() : undefined;
 
     // 3. Upload to R2

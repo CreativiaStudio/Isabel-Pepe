@@ -96,7 +96,14 @@ export async function POST(req: Request) {
       'unknown';
     const effectiveUserAgent = userAgent || 'unknown';
 
-    // 5. Idempotent Upsert into newsletter_subscribers
+    // 5. Idempotent Upsert into newsletter_subscribers (track if genuinely new / reactivated)
+    const { data: existingSub } = await supabaseAdmin
+      .from('newsletter_subscribers')
+      .select('id, is_active')
+      .eq('email', normalizedEmail)
+      .maybeSingle();
+    const shouldSendWelcomeEmail = !existingSub || !existingSub.is_active;
+
     const nowIso = new Date().toISOString();
     const subscriberRecord = {
       email: normalizedEmail,
@@ -204,21 +211,23 @@ export async function POST(req: Request) {
       console.error('Error updating customer Club Privé tag:', custErr);
     }
 
-    // 8. Trigger Haute Joaillerie Welcome Email (Resend) if module is present
-    try {
-      const emailModule = await import('@/lib/email');
-      if (typeof (emailModule as any).sendPrivilegeWelcomeEmail === 'function') {
-        await (emailModule as any).sendPrivilegeWelcomeEmail({
-          to: normalizedEmail,
-          customerEmail: normalizedEmail,
-          customerName: subscriberFirstName
-            ? `${subscriberFirstName}${subscriberLastName ? ` ${subscriberLastName}` : ''}`
-            : undefined,
-          couponCode: 'PRIVILEGE10',
-        });
+    // 8. Trigger Welcome Email solo per nuovi iscritti o riattivazioni (evita spam/email bombing ripetuto)
+    if (shouldSendWelcomeEmail) {
+      try {
+        const emailModule = await import('@/lib/email');
+        if (typeof (emailModule as any).sendPrivilegeWelcomeEmail === 'function') {
+          await (emailModule as any).sendPrivilegeWelcomeEmail({
+            to: normalizedEmail,
+            customerEmail: normalizedEmail,
+            customerName: subscriberFirstName
+              ? `${subscriberFirstName}${subscriberLastName ? ` ${subscriberLastName}` : ''}`
+              : undefined,
+            couponCode: 'PRIVILEGE10',
+          });
+        }
+      } catch (emailErr) {
+        console.warn('Welcome email trigger skipped or error (non-fatal):', emailErr);
       }
-    } catch (emailErr) {
-      console.warn('Welcome email trigger skipped or error (non-fatal):', emailErr);
     }
 
     // 9. Return Luxury Welcome Response

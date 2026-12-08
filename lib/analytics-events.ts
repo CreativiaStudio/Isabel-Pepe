@@ -4,6 +4,7 @@
 // =========================================================================
 
 import { getOrCreateVisitorId, getOrCreateSessionId, STORAGE_KEYS } from '@/lib/session';
+import { hasMarketingConsent } from '@/lib/tracking';
 
 export interface AnalyticsEventParams {
   product_id?: string | null;
@@ -37,6 +38,11 @@ export async function trackAnalyticsEvent(
   eventData?: AnalyticsEventParams
 ): Promise<void> {
   if (typeof window === 'undefined') return;
+  try {
+    if (localStorage.getItem(STORAGE_KEYS.ADMIN_IGNORE) === '1') return;
+  } catch {
+    // ignore storage errors
+  }
 
   try {
     const visitorId = getOrCreateVisitorId();
@@ -67,8 +73,8 @@ export async function trackAnalyticsEvent(
       }
     });
 
-    // Dispatch to TikTok Pixel if available
-    if (typeof window !== 'undefined' && (window as any).ttq) {
+    // Dispatch to TikTok Pixel only when marketing consent is granted
+    if (typeof window !== 'undefined' && (window as any).ttq && hasMarketingConsent()) {
       try {
         const ttq = (window as any).ttq;
         if (eventName === 'view_item') {

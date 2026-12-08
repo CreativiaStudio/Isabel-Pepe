@@ -4,7 +4,13 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { stripe } from '@/lib/stripe';
 import { revalidatePath } from 'next/cache';
 import { uploadToR2, getR2Client, getR2Config } from '@/lib/r2';
+import { requireAdminSession } from '@/lib/auth-guard';
 import { ListObjectsV2Command, type _Object } from '@aws-sdk/client-s3';
+
+const ALLOWED_PRODUCT_FIELDS = new Set([
+  'name', 'sku', 'description', 'materials', 'plating', 'gemstone', 'carats',
+  'sizes', 'price', 'discount_price', 'stock', 'category', 'is_active', 'is_hero',
+]);
 
 function safeRevalidatePath(path: string) {
   try {
@@ -66,6 +72,7 @@ async function generateUniqueSlug(name: string, sku?: string, currentProductId?:
 
 export async function addProduct(formData: FormData) {
   try {
+    await requireAdminSession();
     const name = (formData.get('name') as string)?.trim();
     const sku = (formData.get('sku') as string)?.trim() || null;
     const description = (formData.get('description') as string) || '';
@@ -192,6 +199,10 @@ export async function addProduct(formData: FormData) {
 // -- Inline Editing --
 export async function updateProductField(id: string, field: string, value: string | number | boolean) {
   try {
+    await requireAdminSession();
+    if (!ALLOWED_PRODUCT_FIELDS.has(field)) {
+      return { error: `Campo non consentito: ${field}` };
+    }
     const { error } = await supabaseAdmin.from('products').update({ [field]: value }).eq('id', id);
     if (error) throw new Error(error.message);
     safeRevalidatePath('/admin');
@@ -206,6 +217,7 @@ export async function updateProductField(id: string, field: string, value: strin
 
 export async function updateFullProduct(id: string, formData: FormData) {
   try {
+    await requireAdminSession();
     const name = formData.get('name') as string;
     const sku = formData.get('sku') as string;
     const description = formData.get('description') as string;
@@ -304,6 +316,7 @@ export async function updateFullProduct(id: string, formData: FormData) {
 
 export async function deleteProduct(id: string) {
   try {
+    await requireAdminSession();
     const { error } = await supabaseAdmin.from('products').delete().eq('id', id);
     if (error) throw new Error(error.message);
 
@@ -326,6 +339,7 @@ export async function uploadProductImageAction(
   formData: FormData
 ): Promise<{ success: boolean; url?: string; error?: string }> {
   try {
+    await requireAdminSession();
     if (!formData || !(formData instanceof FormData)) {
       return { success: false, error: 'Dati del modulo non validi o mancanti.' };
     }
@@ -375,6 +389,7 @@ export async function updateProductImage(
   type: 'primary' | 'secondary'
 ): Promise<{ success: boolean; url?: string; error?: string }> {
   try {
+    await requireAdminSession();
     if (!productId || typeof productId !== 'string' || !productId.trim()) {
       return { success: false, error: 'ID prodotto obbligatorio.' };
     }
@@ -473,6 +488,7 @@ export async function updateProductImage(
 
 // -- Dati di Esempio --
 export async function seedSampleProducts() {
+  await requireAdminSession();
   const sampleProducts = [
     { name: 'Bracciale Sospeso Luce', price: 120, stock: 5, category: 'Bracciali', plating: 'Placcatura Oro 18K (1.0µm) + Nano-Coating (1.0µm)', gemstone: 'Pietre di Pura Luce (Taglio Brillante VVS1 D-Color)', materials: 'Argento 925 nichel free' },
     { name: 'Collana Lusso Intrecci', price: 185, stock: 3, category: 'Collane', plating: 'Finitura Rodio Puro (0.1µm) + Nano-Coating (1.0µm)', gemstone: 'Pietre di Pura Luce (Taglio Brillante VVS1 D-Color)', materials: 'Argento 925 nichel free' },
@@ -500,6 +516,7 @@ export async function seedSampleProducts() {
 // --- MEDIA LIBRARY ACTIONS ---
 export async function getMediaLibrary() {
   try {
+    await requireAdminSession();
     const config = getR2Config();
     const client = getR2Client();
 
