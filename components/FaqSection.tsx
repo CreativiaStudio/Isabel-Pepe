@@ -19,7 +19,7 @@ const defaultFaqs: FaqItem[] = [
   },
   {
     question: "Come posso effettuare un reso?",
-    answer: "In conformità al Codice del Consumo, puoi restituire il gioiello entro 14 giorni di calendario dalla consegna. Il gioiello deve essere integro, mai indossato e nella sua confezione originale completa di Cofanetto Luxury e certificato. Per avviare la procedura ti basterà inviare un'email a resi@isabelpepe.com indicando il tuo numero d'ordine."
+    answer: "In conformità al Codice del Consumo, puoi restituire il gioiello entro 14 giorni di calendario dalla consegna. Il gioiello deve essere integro, mai indossato e nella sua confezione originale completa di Cofanetto Luxury e certificato. Per avviare la procedura ti basterà inviare un'email a info@isabelpepe.com indicando il tuo numero d'ordine."
   },
   {
     question: "La confezione regalo e la garanzia sono incluse?",

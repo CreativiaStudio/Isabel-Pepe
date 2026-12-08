@@ -37,8 +37,8 @@ export default function TerminiCondizioniPage() {
               <p><strong>C.F.:</strong> PPEMRA83L15F205G</p>
               <p><strong>Sede Legale:</strong> Salerno (SA) - Italia</p>
               <p><strong>PEC:</strong> creativiastudio@pec.it</p>
-              <p><strong>Email Assistenza:</strong> assistenza@isabelpepe.com</p>
-              <p><strong>Email Resi & Recesso:</strong> resi@isabelpepe.com</p>
+              <p><strong>Email Assistenza:</strong> info@isabelpepe.com</p>
+              <p><strong>Email Resi & Recesso:</strong> info@isabelpepe.com</p>
               <p><strong>Informazioni Generali:</strong> info@isabelpepe.com</p>
             </div>
           </section>

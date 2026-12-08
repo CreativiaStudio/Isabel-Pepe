@@ -94,11 +94,11 @@ export default function AssistenzaClientiPage() {
             <div className="space-y-1.5 text-xs font-mono font-medium text-[#C0A09A]">
               <div>
                 <span className="text-[10px] text-gray-400 font-sans uppercase block">Assistenza Ordini:</span>
-                <a href="mailto:assistenza@isabelpepe.com" className="hover:underline">assistenza@isabelpepe.com</a>
+                <a href="mailto:info@isabelpepe.com" className="hover:underline">info@isabelpepe.com</a>
               </div>
               <div className="pt-1">
                 <span className="text-[10px] text-gray-400 font-sans uppercase block">Resi & Garanzie:</span>
-                <a href="mailto:resi@isabelpepe.com" className="hover:underline">resi@isabelpepe.com</a>
+                <a href="mailto:info@isabelpepe.com" className="hover:underline">info@isabelpepe.com</a>
               </div>
               <div className="pt-1">
                 <span className="text-[10px] text-gray-400 font-sans uppercase block">Info Generali:</span>

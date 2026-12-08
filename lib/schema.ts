@@ -92,8 +92,7 @@ export function getOrganizationAndWebsiteSchema() {
         sameAs: [
           'https://www.instagram.com/isabelpepe.official/',
           'https://www.tiktok.com/@isabel.pepe88',
-          'https://pinterest.com/isabelpepe',
-          'https://facebook.com/isabelpepe',
+          'https://www.facebook.com/profile.php?id=1321409221055748',
         ],
         knowsAbout: [
           'Gioielli Demi-Fine',

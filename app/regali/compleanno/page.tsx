@@ -96,7 +96,7 @@ const faqs = [
   {
     question: 'Se la festeggiata desidera cambiare modello o misura, come funziona?',
     answer:
-      'Il reso e la sostituzione sono gratuiti entro 14 giorni dalla consegna. La festeggiata o chi ha acquistato potrà semplicemente contattare resi@isabelpepe.com per concordare il ritiro del pacco e la scelta di una nuova creazione.'
+      'Il reso e la sostituzione sono gratuiti entro 14 giorni dalla consegna. La festeggiata o chi ha acquistato potrà semplicemente contattare info@isabelpepe.com per concordare il ritiro del pacco e la scelta di una nuova creazione.'
   }
 ];
 

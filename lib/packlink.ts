@@ -50,7 +50,7 @@ export const DEFAULT_SENDER: PacklinkAddress = {
   city: process.env.PACKLINK_SENDER_CITY || 'Salerno',
   country: 'IT',
   phone: process.env.PACKLINK_SENDER_PHONE || '+393663568373',
-  email: process.env.PACKLINK_SENDER_EMAIL || 'assistenza@isabelpepe.com'
+  email: process.env.PACKLINK_SENDER_EMAIL || 'info@isabelpepe.com'
 };
 
 // Formatta l'indirizzo secondo lo standard rigoroso di Packlink PRO API

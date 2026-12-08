@@ -81,7 +81,7 @@ const faqs = [
   {
     question: 'Cosa succede se la misura o il modello non dovesse piacere?',
     answer:
-      'Offriamo il reso gratuito e il cambio misura senza pensieri entro 14 giorni dalla consegna. La procedura è rapidissima: basta inviare un\'email a resi@isabelpepe.com e il nostro concierge si occuperà del ritiro e della sostituzione.'
+      'Offriamo il reso gratuito e il cambio misura senza pensieri entro 14 giorni dalla consegna. La procedura è rapidissima: basta inviare un\'email a info@isabelpepe.com e il nostro concierge si occuperà del ritiro e della sostituzione.'
   },
   {
     question: 'Quali sono i tempi di consegna in Italia?',

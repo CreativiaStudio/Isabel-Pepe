@@ -183,7 +183,7 @@ export default function GaranziaPage() {
             <div className="bg-white p-5 rounded-xl border border-gray-200">
               <span className="w-6 h-6 rounded-full bg-[#C0A09A] text-white text-[11px] font-bold flex items-center justify-center mb-3">1</span>
               <strong className="block text-gray-900 mb-1">Invia la Segnalazione</strong>
-              <p className="text-gray-500">Scrivi a <a href="mailto:assistenza@isabelpepe.com" className="text-[#C0A09A] underline">assistenza@isabelpepe.com</a> allegando numero d'ordine e foto nitide del gioiello e del dettaglio.</p>
+              <p className="text-gray-500">Scrivi a <a href="mailto:info@isabelpepe.com" className="text-[#C0A09A] underline">info@isabelpepe.com</a> allegando numero d'ordine e foto nitide del gioiello e del dettaglio.</p>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200">
               <span className="w-6 h-6 rounded-full bg-[#C0A09A] text-white text-[11px] font-bold flex items-center justify-center mb-3">2</span>
