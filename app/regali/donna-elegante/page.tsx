@@ -177,21 +177,6 @@ export default async function RegaliDonnaElegantePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
       />
 
-      {/* BREADCRUMB UI */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 mb-3">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-gray-500 font-light">
-          <Link href="/" className="hover:text-gray-900 transition-colors">
-            Home
-          </Link>
-          <ChevronRight size={12} className="text-gray-400" />
-          <Link href="/shop" className="hover:text-gray-900 transition-colors">
-            Regali
-          </Link>
-          <ChevronRight size={12} className="text-gray-400" />
-          <span className="text-[#8A5E58] font-medium truncate">Donna Elegante</span>
-        </nav>
-      </div>
-
       {/* HERO SECTION EDITORIALE */}
       <section className="px-4 sm:px-6 mb-16 max-w-6xl mx-auto">
         <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#C0A09A]/30 bg-[#0D0D0D] p-8 sm:p-12 lg:p-16 text-center">
