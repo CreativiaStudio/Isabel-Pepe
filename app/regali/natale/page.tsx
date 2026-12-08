@@ -161,7 +161,7 @@ export default async function RegaliDonnaElegantePage() {
   };
 
   return (
-    <div className="bg-white min-h-screen pt-20 sm:pt-24 pb-24 text-[#1A1A1A]">
+    <div className="bg-white min-h-screen pt-14 sm:pt-16 pb-24 text-[#1A1A1A]">
       {/* JSON-LD Schemas */}
       <script
         type="application/ld+json"
@@ -177,7 +177,7 @@ export default async function RegaliDonnaElegantePage() {
       />
 
       {/* BREADCRUMB UI */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 mb-4">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 mb-3">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-gray-500 font-light">
           <Link href="/" className="hover:text-gray-900 transition-colors">
             Home
