@@ -23,6 +23,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // 2. Intent-Driven Gifting & Guide Clusters (R3)
     {
+      url: `${BASE_URL}/regali/natale`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.9,
+    },
+    {
       url: `${BASE_URL}/regali/donna-elegante`,
       lastModified: new Date(),
       changeFrequency: 'weekly',
