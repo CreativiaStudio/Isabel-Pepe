@@ -102,8 +102,7 @@ export default async function RegaliDonnaElegantePage() {
     const { data, error } = await supabase
       .from('products')
       .select('*')
-      .eq('is_active', true)
-      .in('slug', TARGET_SLUGS);
+      .eq('is_active', true);
 
     if (!error && data && data.length > 0) {
       // Ordina i prodotti secondo l'ordine di TARGET_SLUGS
@@ -289,11 +288,21 @@ export default async function RegaliDonnaElegantePage() {
         </div>
 
         {products.length > 0 ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+              {products.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+            <div className="mt-12 text-center">
+              <Link
+                href="/shop"
+                className="inline-flex items-center gap-2 px-9 py-4 bg-[#1A1A1A] hover:bg-[#8A5E58] text-white font-sans text-xs uppercase tracking-[0.25em] font-semibold rounded-full transition-all duration-300 shadow-md hover:shadow-lg"
+              >
+                Scopri Tutte le Collezioni →
+              </Link>
+            </div>
+          </>
         ) : (
           <div className="text-center py-12 bg-[#FAF8F5] rounded-3xl border border-[#F0E6E1]">
             <p className="text-sm text-gray-600 mb-4">I prodotti sono in fase di aggiornamento.</p>
