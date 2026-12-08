@@ -27,6 +27,31 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Ordine già completato per questo carrello' }, { status: 410 });
     }
 
+    // Registra l'atterraggio sul sito tramite link di recupero email (non blocca mai la risposta)
+    if (cart.email) {
+      await supabaseAdmin
+        .from('analytics_events')
+        .insert([
+          {
+            session_id: `email_recover_${cart.id}`,
+            visitor_id: cart.visitor_id || `vid_${cart.id}`,
+            event_name: 'recovery_link_landed',
+            path: '/shop',
+            coupon_code: 'NATALE30',
+            event_data: {
+              abandoned_cart_id: cart.id,
+              cart_id: cart.id,
+              email: cart.email.toLowerCase().trim(),
+              recovery_token: token,
+              email_type: 'abandoned_cart_7h',
+              source: 'recovery_landing',
+            },
+            created_at: new Date().toISOString(),
+          },
+        ])
+        .then(undefined, () => {});
+    }
+
     let customerName = '';
     if (cart.email) {
       const { data: contact } = await supabaseAdmin

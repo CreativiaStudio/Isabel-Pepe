@@ -637,54 +637,240 @@ export default function CustomerDossierDrawer({
                               {cart.status === 'recovery_sent' && (
                                 <div className="text-emerald-700 font-medium">
                                   ✓ Email NATALE30 inviata il{' '}
-                                  {formatItalianDateTime(cart.updated_at)}
+                                  {formatItalianDateTime(cart.emailTelemetry?.sentAt || cart.updated_at)}
                                 </div>
                               )}
                             </div>
+
+                            {/* 4-Stage Email Tracking Telemetry Grid */}
+                            {(() => {
+                              const et = cart.emailTelemetry;
+                              const isSent = Boolean(et || cart.status === 'recovery_sent');
+                              return (
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#EADFD9]">
+                                  <div className="p-2 rounded-sm bg-white border border-[#EADFD9]">
+                                    <div className="text-[9px] uppercase tracking-wider text-gray-400 font-semibold">
+                                      📤 Invio 7h
+                                    </div>
+                                    <div className="text-[11px] font-semibold text-gray-900 mt-0.5">
+                                      {isSent
+                                        ? formatItalianTimeOnly(et?.sentAt || cart.updated_at)
+                                        : cart.planned_email_7h_at
+                                        ? `Ore ${formatItalianTimeOnly(cart.planned_email_7h_at)}`
+                                        : 'Sospeso'}
+                                    </div>
+                                  </div>
+
+                                  <div className="p-2 rounded-sm bg-white border border-[#EADFD9]">
+                                    <div className="text-[9px] uppercase tracking-wider text-gray-400 font-semibold">
+                                      ✅ Consegna
+                                    </div>
+                                    <div className="text-[11px] font-semibold mt-0.5">
+                                      {et?.bouncedAt ? (
+                                        <span className="text-red-600">Bounce</span>
+                                      ) : et?.complainedAt ? (
+                                        <span className="text-red-600">Spam</span>
+                                      ) : et?.deliveredAt ? (
+                                        <span className="text-emerald-700">
+                                          {formatItalianTimeOnly(et.deliveredAt)}
+                                        </span>
+                                      ) : isSent ? (
+                                        <span className="text-gray-600">In consegna</span>
+                                      ) : (
+                                        <span className="text-gray-400">In attesa</span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="p-2 rounded-sm bg-white border border-[#EADFD9]">
+                                    <div className="text-[9px] uppercase tracking-wider text-gray-400 font-semibold">
+                                      👁️ Apertura
+                                    </div>
+                                    <div className="text-[11px] font-semibold mt-0.5">
+                                      {et?.openedAt ? (
+                                        <span className="text-[#4A282D]">
+                                          {formatItalianTimeOnly(et.openedAt)}
+                                          {et.openCount > 1 ? ` (${et.openCount}×)` : ''}
+                                          {et.isMppOpen ? ' · Proxy' : ''}
+                                        </span>
+                                      ) : (
+                                        <span className="text-gray-400">Non ancora</span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="p-2 rounded-sm bg-white border border-[#EADFD9]">
+                                    <div className="text-[9px] uppercase tracking-wider text-gray-400 font-semibold">
+                                      🖱️ Click CTA
+                                    </div>
+                                    <div className="text-[11px] font-semibold mt-0.5">
+                                      {et?.clickedAt || et?.landedAt ? (
+                                        <span className="text-indigo-700">
+                                          {formatItalianTimeOnly(et?.clickedAt || et?.landedAt)}
+                                          {et.clickCount > 1 ? ` (${et.clickCount}×)` : ''}
+                                          {et.landedAt ? ' · Sul sito' : ''}
+                                        </span>
+                                      ) : (
+                                        <span className="text-gray-400">Non ancora</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </div>
                         ))}
                       </div>
                     )}
                   </section>
 
-                  {/* Card Storico Email Inviate */}
+                  {/* Card Storico Email & Interazioni (Buonocore-style 4 colonne) */}
                   <section className="bg-white border border-[#EADFD9] rounded-md p-5 shadow-2xs">
-                    <h3 className="font-serif text-lg text-gray-900 mb-3 flex items-center gap-2">
-                      <Mail className="w-4 h-4 text-[#C0A09A]" />
-                      Storico Email &amp; Notifiche Inviate
-                    </h3>
+                    <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+                      <h3 className="font-serif text-lg text-gray-900 flex items-center gap-2">
+                        <Mail className="w-4 h-4 text-[#C0A09A]" />
+                        Storico Email &amp; Interazioni
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Open &amp; Click Attivi Live
+                      </span>
+                    </div>
+
                     {emailHistory.length === 0 ? (
                       <p className="text-xs text-gray-500">
                         Nessuna email ancora inviata a questo contatto (la prima partirà automaticamente allo scatto delle 7 ore se il consenso marketing è attivo).
                       </p>
                     ) : (
-                      <div className="space-y-2.5">
-                        {emailHistory.map((em: any) => (
-                          <div
-                            key={em.id}
-                            className="p-3 rounded-md bg-[#FAF8F6] border border-[#EADFD9] flex items-start justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <span className="px-2 py-0.5 rounded-sm bg-white border border-[#EADFD9] text-[9px] uppercase tracking-wider font-semibold text-[#8A5E58]">
-                                {em.type}
-                              </span>
-                              <div className="text-xs font-medium text-gray-900 mt-1">
-                                {em.subject}
-                              </div>
-                              {em.detail && (
-                                <div className="text-[11px] text-gray-500 mt-0.5">{em.detail}</div>
-                              )}
-                            </div>
-                            <div className="text-right shrink-0">
-                              <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
-                                Inviata
-                              </span>
-                              <div className="text-[10px] text-gray-500 mt-1">
-                                {formatItalianDateTime(em.sentAt)}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="border-b border-[#EADFD9] text-[10px] uppercase tracking-wider text-gray-500 bg-[#FAF8F6]">
+                              <th className="py-2 px-2.5 font-semibold">Tipo / Oggetto</th>
+                              <th className="py-2 px-2.5 font-semibold">Consegna</th>
+                              <th className="py-2 px-2.5 font-semibold">Apertura</th>
+                              <th className="py-2 px-2.5 font-semibold">Click</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#F2EAE5]">
+                            {emailHistory.map((em: any) => (
+                              <tr key={em.id} className="align-top">
+                                <td className="py-2.5 px-2.5 min-w-[160px]">
+                                  <span className="px-2 py-0.5 rounded-sm bg-[#FAF3F0] border border-[#EADFD9] text-[9px] uppercase tracking-wider font-semibold text-[#8A5E58]">
+                                    {em.type}
+                                  </span>
+                                  <div className="text-xs font-medium text-gray-900 mt-1 leading-snug">
+                                    {em.subject}
+                                  </div>
+                                  {em.detail && (
+                                    <div className="text-[10px] text-gray-400 mt-0.5">{em.detail}</div>
+                                  )}
+                                </td>
+
+                                <td className="py-2.5 px-2.5 whitespace-nowrap">
+                                  {em.status === 'bounced' || em.bouncedAt ? (
+                                    <div title={em.bounceReason || undefined}>
+                                      <span className="inline-block px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-[10px] font-semibold">
+                                        ⚠️ Bounce
+                                      </span>
+                                      <div className="text-[10px] text-gray-400 mt-0.5">
+                                        {formatItalianDateTime(em.bouncedAt || em.sentAt)}
+                                      </div>
+                                    </div>
+                                  ) : em.status === 'complained' || em.complainedAt ? (
+                                    <div>
+                                      <span className="inline-block px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-[10px] font-semibold">
+                                        🚫 Spam
+                                      </span>
+                                      <div className="text-[10px] text-gray-400 mt-0.5">
+                                        {formatItalianDateTime(em.complainedAt || em.sentAt)}
+                                      </div>
+                                    </div>
+                                  ) : em.deliveredAt || em.status === 'delivered' ? (
+                                    <div>
+                                      <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                                        ✅ Consegnata
+                                      </span>
+                                      <div className="text-[10px] text-gray-500 mt-0.5">
+                                        {formatItalianDateTime(em.deliveredAt || em.sentAt)}
+                                      </div>
+                                    </div>
+                                  ) : em.status === 'delayed' ? (
+                                    <div>
+                                      <span className="inline-block px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">
+                                        ⏳ Ritardata
+                                      </span>
+                                      <div className="text-[10px] text-gray-400 mt-0.5">
+                                        {formatItalianDateTime(em.sentAt)}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div>
+                                      <span className="inline-block px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-semibold">
+                                        📤 Inviata
+                                      </span>
+                                      <div className="text-[10px] text-gray-500 mt-0.5">
+                                        {formatItalianDateTime(em.sentAt)}
+                                      </div>
+                                    </div>
+                                  )}
+                                </td>
+
+                                <td className="py-2.5 px-2.5 whitespace-nowrap">
+                                  {em.openedAt ? (
+                                    <div>
+                                      <strong className="text-[#4A282D] text-[11px]">
+                                        👁️ {formatItalianDateTime(em.openedAt)}
+                                      </strong>
+                                      {em.openCount > 1 && (
+                                        <span className="ml-1 text-[10px] text-gray-500">
+                                          ({em.openCount}×)
+                                        </span>
+                                      )}
+                                      {em.isMppOpen && (
+                                        <div className="text-[9px] text-gray-400">
+                                          Apple/Proxy
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-gray-300">—</span>
+                                  )}
+                                </td>
+
+                                <td className="py-2.5 px-2.5">
+                                  {em.clickedAt || em.landedAt ? (
+                                    <div>
+                                      <strong className="text-indigo-700 text-[11px] whitespace-nowrap">
+                                        🖱️ {formatItalianDateTime(em.clickedAt || em.landedAt)}
+                                      </strong>
+                                      {em.clickCount > 1 && (
+                                        <span className="ml-1 text-[10px] text-gray-500">
+                                          ({em.clickCount}×)
+                                        </span>
+                                      )}
+                                      {em.lastClickedUrl && (
+                                        <div
+                                          className="text-[10px] text-gray-500 font-mono truncate max-w-[140px]"
+                                          title={em.lastClickedUrl}
+                                        >
+                                          {em.lastClickedUrl}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-gray-300">—</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    {data && data.resendWebhookConfigured === false && (
+                      <div className="mt-3 p-2.5 rounded-sm bg-amber-50/70 border border-amber-200 text-[11px] text-amber-900">
+                        Aperture e Click CTA sono già attivi sul sito; collega il webhook Resend (<code>/api/webhooks/resend</code> + <code>RESEND_WEBHOOK_SECRET</code>) per ricevere anche Consegna SMTP, Bounce e Spam.
                       </div>
                     )}
                   </section>

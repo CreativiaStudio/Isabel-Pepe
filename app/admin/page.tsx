@@ -3,6 +3,7 @@ import { createClient } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import DashboardClientWrapper from './DashboardClientWrapper';
 import { Package } from 'lucide-react';
+import { EMAIL_TELEMETRY_EVENT_NAMES } from '@/lib/email-telemetry-shared';
 import { isAdminEmail } from '@/lib/auth-guard';
 
 export const revalidate = 0; // Evita la cache, mostra sempre i dati in tempo reale
@@ -66,10 +67,10 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
 
     const { data: recEvents } = await supabaseAdmin
       .from('analytics_events')
-      .select('id, visitor_id, event_name, cart_total, coupon_code, event_data, created_at')
-      .eq('event_name', 'abandoned_cart_recovery_email')
+      .select('id, session_id, visitor_id, event_name, path, coupon_code, order_id, event_data, created_at')
+      .in('event_name', [...EMAIL_TELEMETRY_EVENT_NAMES])
       .order('created_at', { ascending: false })
-      .limit(200);
+      .limit(500);
     recoveryEmailEvents = recEvents || [];
 
     const { data: cs } = await supabaseAdmin
