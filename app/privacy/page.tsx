@@ -75,7 +75,7 @@ export default function PrivacyPage() {
               4. Diritti dell'Interessato
             </h2>
             <p>
-              Ai sensi degli artt. 15-22 del GDPR, hai il diritto di accedere, rettificare, cancellare o limitare il trattamento dei tuoi dati personali in qualsiasi momento, inviando una semplice richiesta all'indirizzo email <a href="mailto:privacy@isabelpepe.com" className="text-[#C0A09A] underline">privacy@isabelpepe.com</a> (oppure a <a href="mailto:info@isabelpepe.com" className="text-[#C0A09A] underline">info@isabelpepe.com</a>).
+              Ai sensi degli artt. 15-22 del GDPR, hai il diritto di accedere, rettificare, cancellare o limitare il trattamento dei tuoi dati personali in qualsiasi momento, inviando una semplice richiesta all'indirizzo email <a href="mailto:info@isabelpepe.com" className="text-[#C0A09A] underline">info@isabelpepe.com</a>.
             </p>
           </section>
         </div>

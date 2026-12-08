@@ -373,23 +373,9 @@ export default function Footer() {
                 </svg>
               </a>
 
-              {/* Pinterest */}
-              <a 
-                href="https://pinterest.com/isabelpepe" 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                aria-label="Pinterest Isabel Pepe"
-                className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-[#E8D3CF] hover:text-white hover:border-[#C0A09A] hover:bg-[#C0A09A]/30 transition-all duration-300 hover:scale-110 active:scale-95 shadow-sm"
-                title="Pinterest"
-              >
-                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                  <path d="M12 0a12 12 0 0 0-4.37 23.18c-.06-.94-.12-2.39.02-3.42l1.04-4.41s-.27-.53-.27-1.32c0-1.24.72-2.16 1.61-2.16.76 0 1.13.57 1.13 1.26 0 .77-.49 1.91-.74 2.97-.21.89.44 1.61 1.32 1.61 1.58 0 2.8-1.67 2.8-4.08 0-2.13-1.53-3.62-3.72-3.62-2.54 0-4.03 1.9-4.03 3.87 0 .77.3 1.59.67 2.04a.27.27 0 0 1 .06.26c-.07.3-.23.94-.26 1.08-.04.18-.14.22-.32.13-1.2-.56-1.95-2.31-1.95-3.72 0-3.03 2.2-5.81 6.35-5.81 3.33 0 5.92 2.38 5.92 5.55 0 3.31-2.09 5.98-4.99 5.98-.98 0-1.89-.51-2.21-1.11l-.6 2.29c-.22.84-.81 1.9-1.21 2.54A12 12 0 1 0 12 0z"/>
-                </svg>
-              </a>
-
               {/* Facebook */}
               <a 
-                href="https://facebook.com/isabelpepe" 
+                href="https://www.facebook.com/profile.php?id=1321409221055748" 
                 target="_blank" 
                 rel="noopener noreferrer" 
                 aria-label="Facebook Isabel Pepe"

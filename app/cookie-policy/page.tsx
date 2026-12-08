@@ -51,7 +51,7 @@ export default function CookiePolicyPage() {
               3. Gestione dei Consensi
             </h2>
             <p>
-              Puoi modificare o revocare il tuo consenso all'uso dei cookie in qualsiasi momento attraverso le impostazioni del tuo browser o inviando una richiesta a <a href="mailto:privacy@isabelpepe.com" className="text-[#C0A09A] underline">privacy@isabelpepe.com</a>.
+              Puoi modificare o revocare il tuo consenso all'uso dei cookie in qualsiasi momento attraverso le impostazioni del tuo browser o inviando una richiesta a <a href="mailto:info@isabelpepe.com" className="text-[#C0A09A] underline">info@isabelpepe.com</a>.
             </p>
           </section>
         </div>

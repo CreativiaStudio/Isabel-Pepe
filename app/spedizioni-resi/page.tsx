@@ -124,7 +124,7 @@ export default function SpedizioniResiPage() {
               </span>
               <h4 className="font-serif text-base text-gray-900 uppercase mb-2">Richiedi il Reso</h4>
               <p className="text-xs text-gray-500 font-light leading-relaxed">
-                Invia un'email entro 14 giorni a <a href="mailto:resi@isabelpepe.com" className="text-[#C0A09A] underline">resi@isabelpepe.com</a> indicando il numero d'ordine e il nome del gioiello che desideri restituire.
+                Invia un'email entro 14 giorni a <a href="mailto:info@isabelpepe.com" className="text-[#C0A09A] underline">info@isabelpepe.com</a> indicando il numero d'ordine e il nome del gioiello che desideri restituire.
               </p>
             </div>
 
