@@ -194,38 +194,42 @@ export default async function RegaliDonnaElegantePage() {
 
       {/* HERO SECTION EDITORIALE */}
       <section className="px-4 sm:px-6 mb-16 max-w-6xl mx-auto">
-        <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#F0E6E1] bg-[#FAF8F5] p-8 sm:p-14 lg:p-20 text-center">
-          {/* Subtle Ambient Glow */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-[#C0A09A]/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20"></div>
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-[#8A5E58]/10 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20"></div>
+        <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#C0A09A]/30 bg-[#0D0D0D] p-10 sm:p-16 lg:p-24 text-center">
+          {/* Full-bleed Luxury Packaging Background + Dark Gradient Overlay */}
+          <img
+            src="/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg"
+            alt="Cofanetto Regalo Luxury Isabel Pepe"
+            className="absolute inset-0 w-full h-full object-cover opacity-40 scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0D0D0D]/85 via-[#0D0D0D]/65 to-[#0D0D0D]/95 pointer-events-none"></div>
 
           <div className="relative z-10 max-w-3xl mx-auto space-y-6">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-[#EADFD9] shadow-2xs">
-              <Sparkles size={14} className="text-[#8A5E58]" />
-              <span className="font-sans text-[10px] sm:text-xs uppercase tracking-[0.25em] text-[#8A5E58] font-bold">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-[#C0A09A]/50 shadow-sm">
+              <Sparkles size={14} className="text-[#E8D3CF]" />
+              <span className="font-sans text-[10px] sm:text-xs uppercase tracking-[0.25em] text-[#E8D3CF] font-bold">
                 L'Arte del Dono Perfetto
               </span>
             </div>
 
-            <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl text-gray-900 tracking-wider uppercase leading-tight font-normal">
-              Idee Regalo Gioielli per Donna: <span className="italic font-light text-[#8A5E58]">Eleganza Senza Tempo</span>
+            <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl text-white tracking-wider uppercase leading-tight font-normal drop-shadow-sm">
+              Idee Regalo Gioielli per Donna: <span className="italic font-light text-[#E8D3CF]">Eleganza Senza Tempo</span>
             </h1>
 
-            <p className="font-sans text-sm sm:text-base text-gray-600 font-light leading-relaxed max-w-2xl mx-auto">
+            <p className="font-sans text-sm sm:text-base text-[#EAE3DF] font-light leading-relaxed max-w-2xl mx-auto">
               Dimentica i regali convenzionali. Regala un'emozione pura con creazioni demi-fine in Argento 925 rifinite in Oro 18K e pietre di luce eterna. Ogni gioiello arriva già custodito nel nostro iconico Cofanetto Luxury, pronto per far brillare i suoi occhi.
             </p>
 
             {/* CTA Group */}
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <div className="pt-3 flex flex-col sm:flex-row items-center justify-center gap-4">
               <a
                 href="#selezione-regalo"
-                className="w-full sm:w-auto px-8 py-3.5 bg-[#1A1A1A] hover:bg-[#8A5E58] text-white font-sans text-xs uppercase tracking-[0.25em] font-semibold rounded-full transition-all duration-300 shadow-md hover:shadow-lg text-center"
+                className="w-full sm:w-auto px-8 py-3.5 bg-[#C0A09A] hover:bg-white text-[#0D0D0D] font-sans text-xs uppercase tracking-[0.25em] font-semibold rounded-full transition-all duration-300 shadow-lg text-center"
               >
                 Scopri la Selezione Regalo ↓
               </a>
               <Link
                 href="/shop"
-                className="w-full sm:w-auto px-8 py-3.5 bg-white hover:bg-[#FAF8F5] text-gray-900 border border-[#C0A09A]/60 hover:border-gray-900 font-sans text-xs uppercase tracking-[0.25em] font-semibold rounded-full transition-all duration-300 text-center"
+                className="w-full sm:w-auto px-8 py-3.5 bg-white/10 hover:bg-white/20 text-white border border-white/30 font-sans text-xs uppercase tracking-[0.25em] font-semibold rounded-full backdrop-blur-sm transition-all duration-300 text-center"
               >
                 Esplora Tutte le Collezioni
               </Link>
