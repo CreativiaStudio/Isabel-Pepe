@@ -19,7 +19,8 @@ import {
   Smartphone, 
   Laptop, 
   Tablet,
-  Sparkles
+  Sparkles,
+  UserRound
 } from 'lucide-react';
 import { VisitorIdentityRecord } from '@/types/analytics';
 
@@ -68,6 +69,7 @@ interface LiveVisitorStreamProps {
   channelFilter: string;
   onChannelFilterChange: (channel: string) => void;
   onIdentityUpdated?: (visitorId: string, identity: VisitorIdentityRecord) => void;
+  onOpenCustomerDossier?: (target: { email?: string | null; visitorId?: string | null; name?: string | null }) => void;
   isLoading?: boolean;
 }
 
@@ -100,6 +102,7 @@ export default function LiveVisitorStream({
   channelFilter,
   onChannelFilterChange,
   onIdentityUpdated,
+  onOpenCustomerDossier,
   isLoading = false,
 }: LiveVisitorStreamProps) {
   // Modal state for assigning / editing identity
@@ -346,16 +349,35 @@ export default function LiveVisitorStream({
                       })}
                     </td>
 
-                    {/* Identity Tag Button */}
+                    {/* Identity Tag & Dossier Buttons */}
                     <td className="py-3 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenIdentityModal(item)}
-                        className="px-2.5 py-1 bg-gray-100 hover:bg-[#FAF3F0] hover:text-[#8C6558] text-gray-700 rounded-md text-[10px] font-medium transition cursor-pointer flex items-center gap-1 mx-auto"
-                      >
-                        <Tag size={11} />
-                        <span>{identity ? 'Modifica' : '+ Assegna'}</span>
-                      </button>
+                      <div className="inline-flex items-center justify-center gap-1.5">
+                        {onOpenCustomerDossier && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenCustomerDossier({
+                                visitorId: item.visitor_id,
+                                email: item.identity?.email || null,
+                                name: item.identity?.name || null,
+                              })
+                            }
+                            className="px-2.5 py-1 bg-[#FAF3F0] hover:bg-[#4A282D] hover:text-white text-[#4A282D] border border-[#C8969A]/50 rounded-md text-[10px] font-semibold transition cursor-pointer flex items-center gap-1"
+                            title="Apri Scheda Cliente 360° e prodotti visitati"
+                          >
+                            <UserRound size={11} />
+                            <span>Scheda</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenIdentityModal(item)}
+                          className="px-2.5 py-1 bg-gray-100 hover:bg-[#FAF3F0] hover:text-[#8C6558] text-gray-700 rounded-md text-[10px] font-medium transition cursor-pointer flex items-center gap-1"
+                        >
+                          <Tag size={11} />
+                          <span>{identity ? 'Modifica' : '+ Assegna'}</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

@@ -15,13 +15,16 @@ import AnalyticsDashboard from './AnalyticsDashboard';
 import JarvisDashboard from './JarvisDashboard';
 import NewsletterTable from './NewsletterTable';
 import MessagesTable from './MessagesTable';
+import CustomerDossierDrawer, { CustomerDossierTarget } from './CustomerDossierDrawer';
 import { STORAGE_KEYS } from '@/lib/session';
 
 interface DashboardClientWrapperProps {
   products: any[];
   orders: any[];
   customers: any[];
+  crmContacts?: any[];
   carts: any[];
+  recoveryEmailEvents?: any[];
   consents?: any[];
   pageViews?: any[];
   dailyAnalytics?: any[];
@@ -36,7 +39,9 @@ export default function DashboardClientWrapper({
   products,
   orders,
   customers,
+  crmContacts = [],
   carts,
+  recoveryEmailEvents = [],
   consents = [],
   pageViews = [],
   dailyAnalytics = [],
@@ -51,6 +56,7 @@ export default function DashboardClientWrapper({
 
   const [activeTab, setActiveTab] = useState('dashboard');
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
+  const [dossierTarget, setDossierTarget] = useState<CustomerDossierTarget | null>(null);
 
   const unreadMessagesCount = (supportMessages || []).filter((m: any) => m.status === 'unread').length;
 
@@ -63,10 +69,20 @@ export default function DashboardClientWrapper({
     }
   }, []);
 
-  // Sync tab with URL on mount
+  // Sync tab & customer dossier deep link with URL
   useEffect(() => {
     const tab = searchParams.get('tab');
     if (tab) setActiveTab(tab);
+
+    const customerParam = searchParams.get('customer');
+    if (customerParam) {
+      const trimmed = customerParam.trim();
+      if (trimmed.startsWith('vid_')) {
+        setDossierTarget({ visitorId: trimmed });
+      } else {
+        setDossierTarget({ email: trimmed });
+      }
+    }
 
     if (initialEditId) {
       const prod = products.find((p) => p.id === initialEditId);
@@ -82,6 +98,17 @@ export default function DashboardClientWrapper({
     setActiveTab(tab);
     if (tab !== 'products') setEditingProduct(null); // chiudi il form se cambi tab
     router.push(`/admin?tab=${tab}`, { scroll: false });
+  };
+
+  const handleOpenCustomerDossier = (target: CustomerDossierTarget) => {
+    setDossierTarget(target);
+  };
+
+  const handleCloseCustomerDossier = () => {
+    setDossierTarget(null);
+    if (searchParams.get('customer')) {
+      router.replace(`/admin?tab=${activeTab}`, { scroll: false });
+    }
   };
 
   const handleEditProduct = (product: any) => {
@@ -128,16 +155,39 @@ export default function DashboardClientWrapper({
               products={products}
               orders={orders}
               carts={carts}
+              onOpenCustomerDossier={handleOpenCustomerDossier}
             />
           )}
 
           {activeTab === 'jarvis' && <JarvisDashboard stats={stats!} />}
 
-          {activeTab === 'orders' && <OrdersTable orders={orders} />}
+          {activeTab === 'orders' && (
+            <OrdersTable
+              orders={orders}
+              onOpenCustomerDossier={handleOpenCustomerDossier}
+            />
+          )}
 
-          {activeTab === 'crm' && <CrmTable customers={customers} />}
+          {activeTab === 'crm' && (
+            <CrmTable
+              customers={customers}
+              crmContacts={crmContacts}
+              carts={carts}
+              orders={orders}
+              newsletterSubscribers={newsletterSubscribers}
+              identities={identities}
+              onOpenCustomerDossier={handleOpenCustomerDossier}
+            />
+          )}
 
-          {activeTab === 'carts' && <CartsTable carts={carts} />}
+          {activeTab === 'carts' && (
+            <CartsTable
+              carts={carts}
+              crmContacts={crmContacts}
+              recoveryEmailEvents={recoveryEmailEvents}
+              onOpenCustomerDossier={handleOpenCustomerDossier}
+            />
+          )}
 
           {activeTab === 'consents' && <ConsentTable consents={consents} />}
 
@@ -174,6 +224,12 @@ export default function DashboardClientWrapper({
           )}
         </div>
       </div>
+
+      <CustomerDossierDrawer
+        target={dossierTarget}
+        onClose={handleCloseCustomerDossier}
+        onSaved={() => router.refresh()}
+      />
     </>
   );
 }

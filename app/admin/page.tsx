@@ -22,7 +22,9 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   let products: any[] = [];
   let orders: any[] = [];
   let customers: any[] = [];
+  let crmContacts: any[] = [];
   let carts: any[] = [];
+  let recoveryEmailEvents: any[] = [];
   let consents: any[] = [];
   let pageViews: any[] = [];
   let dailyAnalytics: any[] = [];
@@ -50,11 +52,25 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
       .order('last_purchase_date', { ascending: false, nullsFirst: false });
     customers = c || [];
 
+    const { data: crmRows } = await supabaseAdmin
+      .from('crm_contacts')
+      .select('*')
+      .order('updated_at', { ascending: false });
+    crmContacts = crmRows || [];
+
     const { data: ca } = await supabaseAdmin
       .from('abandoned_carts')
       .select('*')
       .order('created_at', { ascending: false });
     carts = ca || [];
+
+    const { data: recEvents } = await supabaseAdmin
+      .from('analytics_events')
+      .select('id, visitor_id, event_name, cart_total, coupon_code, event_data, created_at')
+      .eq('event_name', 'abandoned_cart_recovery_email')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    recoveryEmailEvents = recEvents || [];
 
     const { data: cs } = await supabaseAdmin
       .from('cookie_consents')
@@ -116,7 +132,9 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         products={products || []} 
         orders={orders || []} 
         customers={customers || []}
+        crmContacts={crmContacts || []}
         carts={carts || []}
+        recoveryEmailEvents={recoveryEmailEvents || []}
         consents={consents || []}
         pageViews={pageViews || []}
         dailyAnalytics={dailyAnalytics || []}

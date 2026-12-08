@@ -37,7 +37,7 @@ export async function GET(req: Request) {
     const { data: candidates, error } = await supabaseAdmin
       .from('abandoned_carts')
       .select('*')
-      .eq('status', 'abandoned')
+      .in('status', ['abandoned', 'recovery_sent'])
       .lte('last_active_at', twoHoursAgoIso)
       .order('last_active_at', { ascending: true })
       .limit(100);
@@ -77,7 +77,7 @@ export async function GET(req: Request) {
       if (items.length === 0) continue;
 
       // FASE 1 (2 ORE): Dichiara formalmente abbandonato + Sync CRM + Meta CAPI AbandonedCart2h
-      if (!cart.crm_synced) {
+      if (cart.status === 'abandoned' && !cart.crm_synced) {
         await supabaseAdmin
           .from('abandoned_carts')
           .update({
@@ -130,7 +130,7 @@ export async function GET(req: Request) {
 
       // FASE 2 (7-8 ORE): Invio Email Recupero con -20% + Extra -10% (solo consenso marketing)
       const isPast7Hours = (cart.last_active_at || cart.created_at) <= sevenHoursAgoIso;
-      if (isPast7Hours && !cart.recovery_token && cart.marketing_consent === true) {
+      if (cart.status === 'abandoned' && isPast7Hours && !cart.recovery_token && cart.marketing_consent === true) {
         const recoveryToken = crypto.randomUUID();
         const recoveryUrl = `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.isabelpepe.com').replace(/\/$/, '')}/shop?coupon=NATALE30&recover=${recoveryToken}`;
 
@@ -161,6 +161,29 @@ export async function GET(req: Request) {
             .eq('id', cart.id);
 
           recoveryEmailsSentCount++;
+
+          await supabaseAdmin
+            .from('analytics_events')
+            .insert([
+              {
+                session_id: `abandoned_email_${cart.id}`,
+                visitor_id: cart.visitor_id || `vid_${cart.id}`,
+                event_name: 'abandoned_cart_recovery_email',
+                path: '/cart',
+                cart_total: Number(cart.total_amount || 0) * 0.7,
+                coupon_code: 'NATALE30',
+                event_data: {
+                  abandoned_cart_id: cart.id,
+                  email,
+                  coupon_code: 'NATALE30',
+                  resend_id: mailRes.id || null,
+                  items_count: items.length,
+                  subject: 'Il tuo cofanetto Isabel Pepe + un ulteriore -10% riservato per Natale',
+                },
+                created_at: nowIso,
+              },
+            ])
+            .then(undefined, () => {});
 
           await sendMetaCapiEvent({
             eventName: 'AbandonedCartRecoveryEmail',
