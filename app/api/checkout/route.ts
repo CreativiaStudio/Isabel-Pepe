@@ -63,11 +63,23 @@ export async function POST(request: Request) {
         );
       }
 
-      // Validazione rigorosa della quantità
+      // Validazione rigorosa della quantità e disponibilità stock reale
       const quantity = Math.floor(Number(item.quantity) || 1);
       if (quantity <= 0) {
         return NextResponse.json(
           { error: `Quantità non valida per il prodotto: ${dbProduct.name}` },
+          { status: 400 }
+        );
+      }
+
+      if (typeof dbProduct.stock === 'number' && dbProduct.stock < quantity) {
+        return NextResponse.json(
+          {
+            error:
+              dbProduct.stock <= 0
+                ? `Prodotto momentaneamente esaurito: ${dbProduct.name}`
+                : `Disponibilità insufficiente per ${dbProduct.name} (massimo ${dbProduct.stock} pz)`,
+          },
           { status: 400 }
         );
       }
@@ -113,7 +125,14 @@ export async function POST(request: Request) {
       quantity: item.quantity,
     }));
 
-    const origin = request.headers.get('origin') || process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+    const requestedOrigin = request.headers.get('origin') || '';
+    const allowedOrigins = new Set([
+      'https://www.isabelpepe.com',
+      'https://isabelpepe.com',
+      ...(process.env.NODE_ENV !== 'production' ? ['http://localhost:3000'] : []),
+    ]);
+    const configuredBase = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_BASE_URL || 'https://www.isabelpepe.com').replace(/\/$/, '');
+    const origin = allowedOrigins.has(requestedOrigin) ? requestedOrigin : configuredBase;
 
     const customerEmail = body.customerEmail;
     const customerPhone = body.customerPhone || '';
@@ -186,6 +205,20 @@ export async function POST(request: Request) {
       }
     }
 
+    const tracking = body.tracking || {};
+    // Consenso marketing verificato esclusivamente lato server tramite tabella cookie_consents
+    const effectiveMarketingConsent = Boolean(marketingConsent);
+
+    const compactCartItems = validatedItems.map((i) => ({
+      id: i.id,
+      name: i.name,
+      quantity: i.quantity,
+      price: i.price,
+      slug: i.slug,
+    }));
+    const serializedCartItems = JSON.stringify(compactCartItems);
+    const cartItemsMeta = serializedCartItems.length <= 490 ? serializedCartItems : '';
+
     // 6. Creazione della sessione Stripe Checkout
     const session = await stripe.checkout.sessions.create({
       line_items: lineItems,
@@ -194,6 +227,9 @@ export async function POST(request: Request) {
       shipping_address_collection: {
         allowed_countries: ['IT', 'SM', 'VA'],
       },
+      phone_number_collection: {
+        enabled: true,
+      },
       discounts: discounts,
       metadata: {
         abandoned_cart_id: abandonedCartId || '',
@@ -201,13 +237,12 @@ export async function POST(request: Request) {
         session_id: sessionId || '',
         consent_id: consentId || '',
         applied_coupon: couponCode || '',
-        cart_items: JSON.stringify(validatedItems.map((i) => ({
-          id: i.id,
-          name: i.name,
-          quantity: i.quantity,
-          price: i.price,
-          slug: i.slug,
-        }))),
+        marketing_consent: effectiveMarketingConsent ? 'true' : 'false',
+        fbp: String(tracking.fbp || '').slice(0, 200),
+        fbc: String(tracking.fbc || '').slice(0, 200),
+        checkout_event_id: String(tracking.event_id || '').slice(0, 120),
+        client_user_agent: String(tracking.client_user_agent || request.headers.get('user-agent') || '').slice(0, 450),
+        ...(cartItemsMeta ? { cart_items: cartItemsMeta } : {}),
       },
       success_url: `${origin}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/`,

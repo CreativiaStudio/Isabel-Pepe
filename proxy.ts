@@ -50,11 +50,17 @@ export async function proxy(request: NextRequest) {
 
     // 2. Route Protection for /api/admin/* and /api/jarvis/*
     if (pathname.startsWith('/api/admin') || pathname.startsWith('/api/jarvis')) {
+      let hasValidBearerAdmin = false;
       const authHeader = request.headers.get('authorization') || request.headers.get('Authorization');
-      const hasBearer = Boolean(authHeader && authHeader.toLowerCase().startsWith('bearer '));
-      
-      // If not authorized via cookie session and no Bearer token provided, block immediately with 401
-      if (!isAuthorized && !hasBearer) {
+      if (authHeader && authHeader.toLowerCase().startsWith('bearer ')) {
+        const token = authHeader.substring(7).trim();
+        if (token) {
+          const { data: { user: bearerUser }, error: bearerErr } = await supabase.auth.getUser(token);
+          hasValidBearerAdmin = Boolean(!bearerErr && bearerUser && isAdminEmail(bearerUser.email));
+        }
+      }
+
+      if (!isAuthorized && !hasValidBearerAdmin) {
         return NextResponse.json(
           { error: 'Unauthorized: Admin privileges required' },
           { status: 401 }
@@ -62,6 +68,12 @@ export async function proxy(request: NextRequest) {
       }
     }
   } catch (e) {
+    if (pathname.startsWith('/api/admin') || pathname.startsWith('/api/jarvis')) {
+      return NextResponse.json(
+        { error: 'Unauthorized: Authentication verification failed' },
+        { status: 401 }
+      );
+    }
     if (pathname.startsWith('/admin')) {
       return NextResponse.redirect(new URL('/login', request.url));
     }

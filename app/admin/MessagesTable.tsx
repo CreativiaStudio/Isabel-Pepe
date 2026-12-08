@@ -118,7 +118,7 @@ export default function MessagesTable({ messages: initialMessages = [] }: Messag
         template = `Gentile ${name},\n\nLe confermiamo che la procedura di reso o cambio gioiello è semplice e completamente gratuita entro 14 giorni dalla consegna.\n\nLe invieremo a breve la lettera di vettura prepagata per il ritiro a domicilio con corriere espresso. Sarà sufficiente riporre il gioiello nel cofanetto originale corredato dal certificato di autenticità.\n\nUn cordiale saluto,\nIsabel Pepe Concierge`;
         break;
       case 'care':
-        template = `Gentile ${name},\n\nGrazie per aver scelto l'alta gioielleria Isabel Pepe.\n\nPer preservare la purezza e la lucentezza dei suoi gioielli in argento 925 e placcatura oro 18K a spessore, le consigliamo di evitare il contatto diretto con profumi o saponi aggressivi e di lucidare delicatamente la superficie con il panno professionale incluso nel cofanetto.\n\nRestiamo a sua completa disposizione per ogni consiglio gemmologico,\nIsabel Pepe Atelier`;
+        template = `Gentile ${name},\n\nGrazie per aver scelto i gioielli Isabel Pepe demi-fine.\n\nPer preservare la purezza e la lucentezza dei suoi gioielli in argento 925 e placcatura oro 18K a spessore, le consigliamo di evitare il contatto diretto con profumi o saponi aggressivi e di lucidare delicatamente la superficie con il panno professionale incluso nel cofanetto.\n\nRestiamo a sua completa disposizione per ogni consiglio,\nIsabel Pepe Atelier`;
         break;
     }
 

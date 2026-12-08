@@ -143,7 +143,11 @@ export default function NewsletterTable({ subscribers: initialSubscribers = [] }
 
       const escapeField = (val: any): string => {
         if (val === null || val === undefined) return '""';
-        const str = String(val).replace(/"/g, '""');
+        let raw = String(val);
+        if (/^[=+\-@\t\r]/.test(raw)) {
+          raw = `'${raw}`;
+        }
+        const str = raw.replace(/"/g, '""');
         return `"${str}"`;
       };
 

@@ -16,7 +16,7 @@ import {
   getDeviceType,
   STORAGE_KEYS,
 } from '@/lib/session';
-import { detectClientAutomation } from '@/lib/bot-filter';
+import { detectClientAutomation, isExcludedPath } from '@/lib/bot-filter';
 import { classifyAttribution, isInternalDomain, extractReferrerHost } from '@/lib/attribution';
 import { ClientTelemetry, TrackPayload } from '@/types/analytics';
 
@@ -88,6 +88,18 @@ function gatherClientTelemetry(): ClientTelemetry {
     timezone,
     is_webdriver: isWebdriver,
   };
+}
+
+function isAdminOrAutomatedClient(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    if (localStorage.getItem(STORAGE_KEYS.ADMIN_IGNORE) === '1') {
+      return true;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return detectClientAutomation();
 }
 
 export default function Tracker() {
@@ -170,13 +182,13 @@ export default function Tracker() {
 
   // 2. Beacon / Page Exit handler (computes duration and sends keepalive exit payload)
   const sendExitBeacon = () => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || isAdminOrAutomatedClient()) return;
     const path = currentPathRef.current;
     const vid = visitorIdRef.current || localStorage.getItem(STORAGE_KEYS.VISITOR_ID);
     const sid = sessionIdRef.current || sessionStorage.getItem(STORAGE_KEYS.SESSION_ID) || localStorage.getItem(STORAGE_KEYS.SESSION_ID);
     const cid = consentIdRef.current || localStorage.getItem(STORAGE_KEYS.CONSENT_ID);
 
-    if (!path || !vid || !sid) return;
+    if (!path || !vid || !sid || isExcludedPath(path)) return;
 
     const durationSeconds = Math.max(0, Math.floor((Date.now() - pageStartTimeRef.current) / 1000));
 
@@ -235,7 +247,7 @@ export default function Tracker() {
 
   // 4. Send Page View on Route Change
   useEffect(() => {
-    if (typeof window === 'undefined' || !pathname) return;
+    if (typeof window === 'undefined' || !pathname || isAdminOrAutomatedClient() || isExcludedPath(pathname)) return;
 
     // Send previous page exit duration if transitioning within SPA
     if (currentPathRef.current && currentPathRef.current !== pathname) {

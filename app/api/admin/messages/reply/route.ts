@@ -1,28 +1,20 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { verifyAdminAuth, isAdminEmail } from '@/lib/auth-guard';
+import { verifyAdminAuth } from '@/lib/auth-guard';
 import { sendSupportReplyEmail } from '@/lib/email';
 
 export async function POST(req: Request | NextRequest) {
   try {
     // 1. Verify Admin Authentication
     const auth = await verifyAdminAuth(req);
-    let adminEmail = auth.user?.email || null;
-
-    if (!auth.authorized) {
-      // Support test authentication header for E2E / integration tests only in test mode
-      const isTestEnv = process.env.NODE_ENV === 'test' || process.env.ENABLE_TEST_AUTH_HEADER === 'true';
-      const testEmail = req.headers.get('x-admin-test-auth');
-      if (isTestEnv && testEmail && isAdminEmail(testEmail)) {
-        adminEmail = testEmail.trim().toLowerCase();
-      } else {
-        return auth.response || NextResponse.json(
-          { success: false, error: 'Non autorizzato: privilegi admin richiesti' },
-          { status: 401 }
-        );
-      }
+    if (!auth.authorized || !auth.user) {
+      return auth.response || NextResponse.json(
+        { success: false, error: 'Non autorizzato: privilegi admin richiesti' },
+        { status: 401 }
+      );
     }
+    const adminEmail = auth.user.email || null;
 
     // 2. Parse & Validate Payload
     let body: any;

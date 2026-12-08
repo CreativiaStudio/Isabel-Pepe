@@ -7,10 +7,19 @@ import { Mail, Lock, Sparkles, KeyRound, ArrowRight, CheckCircle2, ShieldCheck }
 
 const ADMIN_EMAILS = ['sviluppo@creativiastudio.com', 'info@isabelpepe.com', 'mario@isabelpepe.com', 'mariopepe9@hotmail.it'];
 
+function sanitizeRedirectPath(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\') || /[\r\n\0]/.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
+
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTarget = searchParams?.get('redirect');
+  const redirectTarget = sanitizeRedirectPath(searchParams?.get('redirect'));
 
   const supabase = createClient();
   const [activeTab, setActiveTab] = useState<'password' | 'magic'>('password');

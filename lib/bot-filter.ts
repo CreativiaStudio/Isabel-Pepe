@@ -167,12 +167,16 @@ export function isClientBotSignal(telemetry?: ClientTelemetry | null): boolean {
     return true;
   }
 
-  // 2. Zero or anomalous screen dimensions (common in headless virtual scrapers)
+  // 2. Zero or anomalous headless/review screen dimensions
   if (telemetry.viewport_width === 0 || telemetry.viewport_height === 0) {
     return true;
   }
 
-  if (telemetry.screen_resolution === '0x0' || telemetry.screen_resolution === '0 x 0') {
+  if (
+    telemetry.screen_resolution === '0x0' ||
+    telemetry.screen_resolution === '0 x 0' ||
+    telemetry.screen_resolution === '2000x2000'
+  ) {
     return true;
   }
 
@@ -244,6 +248,9 @@ export function isExcludedIp(ip: string | null | undefined): boolean {
 export const EXCLUDED_PATH_PREFIXES = [
   '/admin',
   '/api',
+  '/login',
+  '/auth',
+  '/reset-password',
   '/_next',
   '/favicon.ico',
   '/robots.txt',
@@ -252,6 +259,72 @@ export const EXCLUDED_PATH_PREFIXES = [
   '/manifest.json',
   '/_vercel',
 ];
+
+const META_REVIEW_DATACENTER_CITIES = new Set([
+  'prineville',
+  'boardman',
+  'forest city',
+  'fort worth',
+  'springfield',
+  'gallatin',
+  'altoona',
+  'clonee',
+  'luleå',
+  'lulea',
+  'ashburn',
+  'council bluffs',
+  'des moines',
+  'huntsville',
+  'papillion',
+  'odense',
+]);
+
+const INTERNAL_TEST_VISITOR_IDS = new Set([
+  'vid_nl6z4nigzremsz400ei',
+  'vid_cn5xrtkfdw5mstcyaeq',
+]);
+
+/**
+ * Returns true for non-Italian Meta/ad-review datacenter cities (safe URL decoding).
+ */
+export function isDatacenterBotLocation(country?: string | null, city?: string | null): boolean {
+  if (!country || country.trim().toUpperCase() === 'IT' || !city) {
+    return false;
+  }
+  let decodedCity = city;
+  try {
+    decodedCity = decodeURIComponent(city);
+  } catch {
+    // keep raw city string on malformed encoding
+  }
+  return META_REVIEW_DATACENTER_CITIES.has(decodedCity.trim().toLowerCase());
+}
+
+/**
+ * Returns true for known founder or automated test visitor IDs.
+ */
+export function isInternalOrTestVisitorId(visitorId?: string | null): boolean {
+  if (!visitorId) return false;
+  const normalized = visitorId.trim();
+  return normalized.startsWith('vid_test_') || INTERNAL_TEST_VISITOR_IDS.has(normalized);
+}
+
+/**
+ * Returns true for Meta review bot test leads (Menlo Park 6505434800) or QA test emails.
+ */
+export function isBotOrTestLead(email?: string | null, phone?: string | null): boolean {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const digits = (phone || '').replace(/\D/g, '');
+  if (digits === '6505434800' || digits === '16505434800') {
+    return true;
+  }
+  if (!cleanEmail) return false;
+  return (
+    cleanEmail === 'abcdef@gmail.com' ||
+    cleanEmail.endsWith('@example.com') ||
+    cleanEmail.endsWith('@test.com')
+  );
+}
 
 /**
  * Checks if a given URL path is an internal / admin / asset route.
@@ -269,32 +342,45 @@ export function shouldIgnoreTracking(options: {
   userAgent?: string | null;
   ip?: string | null;
   path?: string | null;
-  clientTelemetry?: ClientTelemetry;
+  country?: string | null;
+  city?: string | null;
+  visitorId?: string | null;
+  clientTelemetry?: ClientTelemetry | null;
   isAdminSuppressed?: boolean;
 }): { ignore: boolean; reason?: string } {
-  const { userAgent, ip, path, clientTelemetry, isAdminSuppressed } = options;
+  const { userAgent, ip, path, country, city, visitorId, clientTelemetry, isAdminSuppressed } = options;
 
   // 1. Admin UI suppression (e.g. localStorage 'isabel_admin_ignore')
   if (isAdminSuppressed) {
     return { ignore: true, reason: 'admin_suppressed' };
   }
 
-  // 2. Internal / Admin / Static paths
+  // 2. Known internal/founder or automated test visitor IDs
+  if (isInternalOrTestVisitorId(visitorId)) {
+    return { ignore: true, reason: 'internal_or_test_visitor' };
+  }
+
+  // 3. Internal / Admin / Static paths
   if (path && isExcludedPath(path)) {
     return { ignore: true, reason: 'excluded_path' };
   }
 
-  // 3. User-Agent Bot Regex
+  // 4. User-Agent Bot Regex
   if (isBotUserAgent(userAgent)) {
     return { ignore: true, reason: 'bot_user_agent' };
   }
 
-  // 4. Client automation signals
+  // 5. Client automation signals & anomalous headless/review dimensions
   if (isClientBotSignal(clientTelemetry)) {
     return { ignore: true, reason: 'client_automation_signal' };
   }
 
-  // 5. Development IP check (only in non-production or if explicitly requested)
+  // 6. Meta / ad-review datacenter locations outside Italy
+  if (isDatacenterBotLocation(country, city)) {
+    return { ignore: true, reason: 'datacenter_review_bot' };
+  }
+
+  // 7. Development IP check (only in non-production or if explicitly requested)
   if (process.env.NODE_ENV === 'development' && ip && isExcludedIp(ip)) {
     return { ignore: true, reason: 'localhost_ip_development' };
   }

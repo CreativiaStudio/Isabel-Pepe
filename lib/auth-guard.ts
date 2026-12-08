@@ -87,3 +87,11 @@ export async function verifyAdminAuth(req?: Request | NextRequest): Promise<Admi
     };
   }
 }
+
+export async function requireAdminSession(): Promise<User> {
+  const auth = await verifyAdminAuth();
+  if (!auth.authorized || !auth.user) {
+    throw new Error('Unauthorized: Admin privileges required');
+  }
+  return auth.user;
+}

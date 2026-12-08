@@ -1,9 +1,11 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { supabaseAdmin } from '@/lib/supabase';
 import { stripe } from '@/lib/stripe';
 import { sendOrderConfirmationEmail } from '@/lib/email';
 import { incrementDailyMetric } from '@/lib/analytics';
+import { sendMetaCapiEvent } from '@/lib/meta-capi';
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
@@ -35,9 +37,37 @@ export async function POST(req: Request) {
       const customerEmail = session.customer_details?.email || '';
       const customerName = session.customer_details?.name || 'Cliente Isabel Pepe';
       const amountTotal = (session.amount_total || 0) / 100;
-      const shippingAddress = (session as any).shipping_details?.address || (session as any).collected_information?.shipping_details?.address || {};
+      const rawShippingAddress = (session as any).shipping_details?.address || (session as any).collected_information?.shipping_details?.address || {};
+      const stripeCustomerPhone = (session as any).customer_details?.phone || null;
+      const shippingAddress = stripeCustomerPhone
+        ? { ...rawShippingAddress, phone: stripeCustomerPhone }
+        : rawShippingAddress;
       const metadata = session.metadata || {};
-      const items = metadata.cart_items ? JSON.parse(metadata.cart_items) : [];
+      let items: any[] = [];
+      if (metadata.cart_items) {
+        try {
+          items = JSON.parse(metadata.cart_items);
+        } catch {
+          items = [];
+        }
+      }
+      if ((!Array.isArray(items) || items.length === 0) && metadata.abandoned_cart_id) {
+        const { data: cartRec } = await supabaseAdmin
+          .from('abandoned_carts')
+          .select('cart_items')
+          .eq('id', metadata.abandoned_cart_id)
+          .maybeSingle();
+        if (Array.isArray(cartRec?.cart_items)) items = cartRec.cart_items;
+      }
+      if (!Array.isArray(items) || items.length === 0) {
+        const lineItemsRes = await stripe.checkout.sessions.listLineItems(sessionId, { limit: 100 });
+        items = (lineItemsRes.data || []).map((li) => ({
+          id: li.price?.product ? String(li.price.product) : li.id,
+          name: li.description || 'Gioiello Isabel Pepe',
+          quantity: li.quantity || 1,
+          price: ((li.amount_total || 0) / 100) / Math.max(1, li.quantity || 1),
+        }));
+      }
       const visitorId = metadata.visitor_id || null;
       const analyticsSessionId = metadata.session_id || null;
       const nowIso = new Date().toISOString();
@@ -74,15 +104,17 @@ export async function POST(req: Request) {
         orderId = orderData.id;
         console.log('Ordine salvato con successo:', orderData.id);
 
-        // Invia email di conferma ordine ufficiale
+        // Invia email di conferma ordine ufficiale + notifica admin immediata
         if (customerEmail && orderData?.id) {
-          sendOrderConfirmationEmail({
+          await sendOrderConfirmationEmail({
             customerEmail,
             customerName,
+            customerPhone: (session as any).customer_details?.phone || null,
             orderId: orderData.id,
             amountTotal,
             items,
             shippingAddress,
+            appliedCoupon: metadata.applied_coupon || null,
           }).catch((err) => console.error('Error sending order confirmation email on webhook:', err));
         }
 
@@ -140,6 +172,44 @@ export async function POST(req: Request) {
 
         // Funnel Milestone: Increment daily metric
         incrementDailyMetric({ isOrder: true, amount: amountTotal }).catch(() => {});
+
+        // Meta CAPI Purchase (strictly only when marketing_consent === 'true', same purchase_<orderId> for dedup)
+        if (metadata.marketing_consent === 'true' && orderData?.id) {
+          const nameParts = customerName.split(' ');
+          sendMetaCapiEvent({
+            eventName: 'Purchase',
+            eventId: `purchase_${orderData.id}`,
+            eventSourceUrl: `${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.isabelpepe.com'}/success`,
+            marketingConsent: true,
+            userData: {
+              email: customerEmail,
+              phone: (session as any).customer_details?.phone || null,
+              firstName: nameParts[0] || null,
+              lastName: nameParts.slice(1).join(' ') || null,
+              city: shippingAddress?.city || null,
+              state: shippingAddress?.state || null,
+              zip: shippingAddress?.postal_code || null,
+              country: shippingAddress?.country || 'IT',
+              fbp: metadata.fbp || null,
+              fbc: metadata.fbc || null,
+              clientUserAgent: metadata.client_user_agent || null,
+              externalId: visitorId || null,
+            },
+            customData: {
+              currency: 'EUR',
+              value: amountTotal,
+              order_id: orderData.id,
+              content_type: 'product',
+              content_ids: items.map((it: any) => it.id || it.slug).filter(Boolean),
+              contents: items.map((it: any) => ({
+                id: it.id || it.slug,
+                quantity: it.quantity || 1,
+                item_price: it.price,
+              })),
+              num_items: items.reduce((acc: number, it: any) => acc + (it.quantity || 1), 0) || 1,
+            },
+          }).catch((err) => console.error('Meta CAPI Webhook Purchase error:', err));
+        }
       }
 
       // 1. Recupero Carrello (se presente)
@@ -158,13 +228,13 @@ export async function POST(req: Request) {
           const lastName = nameParts.slice(1).join(' ') || 'Isabel Pepe';
           const phone = session.customer_details?.phone || '';
 
-          const { data: usersData } = await supabaseAdmin.auth.admin.listUsers();
+          const { data: usersData } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
           const existingAuthUser = usersData?.users?.find(u => u.email?.toLowerCase() === customerEmail.toLowerCase());
 
           let userId = existingAuthUser?.id;
 
           if (!existingAuthUser) {
-            const randomPassword = 'Ip_' + Math.random().toString(36).slice(-8) + '!2026';
+            const randomPassword = crypto.randomBytes(18).toString('base64url') + '!A9';
             const { data: newAuthUser } = await supabaseAdmin.auth.admin.createUser({
               email: customerEmail,
               password: randomPassword,

@@ -1,0 +1,13 @@
+node_modules
+.next
+_media_staging
+brand/videos
+brand/avatar
+brand/assets
+_media_staging/**
+*.blend
+*.wav
+*.mov
+.env
+.env.local
+.env*.local

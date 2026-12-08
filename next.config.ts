@@ -48,6 +48,22 @@ const nextConfig: NextConfig = {
             key: 'Permissions-Policy',
             value: 'camera=(), microphone=(), geolocation=()',
           },
+          {
+            key: 'Content-Security-Policy',
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://*.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://analytics.tiktok.com https://js.stripe.com https://*.stripe.com",
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+              "font-src 'self' data: https://fonts.gstatic.com",
+              "img-src 'self' data: blob: https://*.r2.dev https://*.supabase.co https://www.facebook.com https://*.facebook.com https://*.google-analytics.com https://*.googletagmanager.com https://images.unsplash.com https://analytics.tiktok.com",
+              "media-src 'self' blob: https://*.r2.dev",
+              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.google-analytics.com https://analytics.google.com https://*.googletagmanager.com https://www.google.com https://www.facebook.com https://*.facebook.com https://connect.facebook.net https://analytics.tiktok.com https://*.tiktok.com https://*.tiktokw.us https://api.stripe.com https://*.stripe.com",
+              "frame-src 'self' https://www.facebook.com https://js.stripe.com https://hooks.stripe.com https://*.stripe.com https://www.googletagmanager.com",
+              "frame-ancestors 'self'",
+              "object-src 'none'",
+              "base-uri 'self'",
+            ].join('; '),
+          },
         ],
       },
     ];

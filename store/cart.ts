@@ -16,6 +16,7 @@ interface CartState {
   addItem: (item: CartItem) => void;
   removeItem: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
+  hydrateCart: (items: CartItem[]) => void;
   clearCart: () => void;
   toggleCart: () => void;
   setIsOpen: (isOpen: boolean) => void;
@@ -58,6 +59,7 @@ export const useCartStore = create<CartState>()(
         };
       }),
       clearCart: () => set({ items: [] }),
+      hydrateCart: (items) => set({ items, isOpen: true }),
       toggleCart: () => set((state) => ({ isOpen: !state.isOpen })),
       setIsOpen: (isOpen) => set({ isOpen }),
     }),

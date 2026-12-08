@@ -2,8 +2,10 @@
 
 import { supabaseAdmin } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
+import { requireAdminSession } from '@/lib/auth-guard';
 
 export async function getAbandonedCarts() {
+  await requireAdminSession();
   const { data, error } = await supabaseAdmin
     .from('abandoned_carts')
     .select('*')
@@ -17,6 +19,7 @@ export async function getAbandonedCarts() {
 }
 
 export async function markCartAsLost(id: string) {
+  await requireAdminSession();
   const { error } = await supabaseAdmin
     .from('abandoned_carts')
     .update({ status: 'lost', updated_at: new Date().toISOString() })

@@ -1,18 +1,49 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { attachLeadAuthCookie } from '@/lib/lead-cookie';
+import { shouldIgnoreServerTracking } from '@/lib/internal-visitors';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { items, customerEmail, customerPhone, visitorId, consentId } = body;
+    const { items, customerEmail, customerPhone, customerName, visitorId, consentId } = body;
 
     if (!visitorId && !customerEmail) {
       return NextResponse.json({ error: 'visitorId or email required' }, { status: 400 });
     }
 
+    if (customerEmail && (typeof customerEmail !== 'string' || !EMAIL_RE.test(customerEmail.trim()))) {
+      return NextResponse.json({ error: 'Email non valida' }, { status: 400 });
+    }
+
+    const cleanName = typeof customerName === 'string' ? customerName.trim() : '';
+    const nameParts = cleanName ? cleanName.split(/\s+/) : [];
+    const firstName = nameParts[0] || null;
+    const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : null;
+
     const totalAmount = Array.isArray(items) 
       ? items.reduce((sum: number, item: any) => sum + (item.price || 0) * (item.quantity || 1), 0)
       : 0;
+
+    // 0. Ignora silenziosamente (HTTP 200) bot di revisione Meta, lead test e dispositivi interni
+    const filterResult = await shouldIgnoreServerTracking(req.headers, {
+      path: '/cart',
+      visitorId,
+      email: customerEmail,
+      phone: customerPhone,
+    });
+
+    if (filterResult.ignore) {
+      return NextResponse.json({
+        success: true,
+        ignored: true,
+        reason: filterResult.reason || 'bot_or_internal',
+        totalAmount,
+        marketingConsent: false,
+      });
+    }
 
     // 1. Controlla il consenso marketing nel database tramite consentId
     let marketingConsent = false;
@@ -25,16 +56,25 @@ export async function POST(req: Request) {
       marketingConsent = Boolean(consentRecord?.marketing);
     }
 
-    // 2. Se c'è un'email, salviamo/aggiorniamo il carrello tracciato
-    if (customerEmail && Array.isArray(items) && items.length > 0) {
+    // 2. Se c'è un'email, salviamo/aggiorniamo il carrello tracciato (senza riaprire carrelli già recuperati da ordine)
+    const normalizedEmail = customerEmail ? customerEmail.toLowerCase().trim() : null;
+    if (normalizedEmail && Array.isArray(items) && items.length > 0) {
+      const { data: existingCart } = await supabaseAdmin
+        .from('abandoned_carts')
+        .select('id, status')
+        .eq('email', normalizedEmail)
+        .maybeSingle();
+
+      const nextStatus = existingCart?.status === 'recovery_sent' ? 'recovery_sent' : 'abandoned';
+
       const { data: cartData, error: cartError } = await supabaseAdmin
         .from('abandoned_carts')
         .upsert({
-          email: customerEmail.toLowerCase().trim(),
+          email: normalizedEmail,
           phone: customerPhone || null,
           cart_items: items,
           total_amount: totalAmount,
-          status: 'abandoned',
+          status: nextStatus,
           visitor_id: visitorId || null,
           consent_id: consentId || null,
           marketing_consent: marketingConsent,
@@ -49,19 +89,23 @@ export async function POST(req: Request) {
       }
 
       // 3. Salvataggio / Sync nel CRM (crm_contacts)
+      const crmPayload: Record<string, any> = {
+        email: customerEmail.toLowerCase().trim(),
+        phone: customerPhone || null,
+        visitor_id: visitorId || null,
+        consent_id: consentId || null,
+        marketing_consent: marketingConsent,
+        status: 'abandoned_cart',
+        tags: ['isabel-pepe', 'cart-abandoned', marketingConsent ? 'gdpr-marketing-ok' : 'gdpr-essential-only'],
+        last_synced_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      if (firstName) crmPayload.first_name = firstName;
+      if (lastName !== null) crmPayload.last_name = lastName;
+
       const { error: crmError } = await supabaseAdmin
         .from('crm_contacts')
-        .upsert({
-          email: customerEmail.toLowerCase().trim(),
-          phone: customerPhone || null,
-          visitor_id: visitorId || null,
-          consent_id: consentId || null,
-          marketing_consent: marketingConsent,
-          status: 'abandoned_cart',
-          tags: ['isabel-pepe', 'cart-abandoned', marketingConsent ? 'gdpr-marketing-ok' : 'gdpr-essential-only'],
-          last_synced_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        }, { onConflict: 'email' });
+        .upsert(crmPayload, { onConflict: 'email' });
 
       if (crmError) {
         console.error('Error syncing CRM contact:', crmError);
@@ -77,6 +121,7 @@ export async function POST(req: Request) {
             client_id: 'isabel-pepe',
             event: 'abandoned_cart',
             data: {
+              name: cleanName || null,
               email: customerEmail,
               phone: customerPhone,
               totalAmount,
@@ -93,7 +138,11 @@ export async function POST(req: Request) {
       }
     }
 
-    return NextResponse.json({ success: true, totalAmount, marketingConsent });
+    const res = NextResponse.json({ success: true, totalAmount, marketingConsent });
+    if (normalizedEmail) {
+      attachLeadAuthCookie(res, visitorId || normalizedEmail, normalizedEmail);
+    }
+    return res;
   } catch (error: any) {
     console.error('Cart Sync Error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });

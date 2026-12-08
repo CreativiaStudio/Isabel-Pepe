@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { incrementDailyMetric } from '@/lib/analytics';
-import { shouldIgnoreTracking } from '@/lib/bot-filter';
+import { shouldIgnoreServerTracking } from '@/lib/internal-visitors';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,16 +26,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing eventName or visitorId' }, { status: 400 });
     }
 
-    // 1. Bot & Internal Traffic Filter
-    const headers = req.headers;
-    const userAgent = headers.get('user-agent') || '';
-    const rawIp = headers.get('x-forwarded-for') || headers.get('x-real-ip') || '';
-    const ip = rawIp.split(',')[0]?.trim() || '';
-
-    const filterResult = shouldIgnoreTracking({
-      userAgent,
-      ip,
+    // 1. Bot, Datacenter Review & Internal Traffic Filter
+    const filterResult = await shouldIgnoreServerTracking(req.headers, {
       path: path || '/',
+      visitorId,
     });
 
     if (filterResult.ignore) {
@@ -102,19 +96,6 @@ export async function POST(req: Request) {
       sessionUpdates.started_checkout = true;
       sessionUpdates.added_to_cart = true;
       sessionUpdates.is_bounce = false;
-    } else if (eventName === 'purchase') {
-      sessionUpdates.completed_purchase = true;
-      sessionUpdates.started_checkout = true;
-      sessionUpdates.added_to_cart = true;
-      sessionUpdates.is_bounce = false;
-      if (orderId) sessionUpdates.order_id = orderId;
-      if (typeof data.revenue === 'number') {
-        sessionUpdates.revenue = data.revenue;
-      } else if (typeof data.amount === 'number') {
-        sessionUpdates.revenue = data.amount;
-      } else if (cartTotal) {
-        sessionUpdates.revenue = cartTotal;
-      }
     }
 
     const { error: sessionUpdateError } = await supabaseAdmin
@@ -126,12 +107,9 @@ export async function POST(req: Request) {
       console.warn('Session milestone update warning:', sessionUpdateError.message);
     }
 
-    // 4. Update Daily Analytics Metrics
+    // 4. Update Daily Analytics Metrics (purchase metrics are recorded exclusively server-side by Stripe webhook/confirm)
     if (eventName === 'add_to_cart') {
       incrementDailyMetric({ isCart: true }).catch(() => {});
-    } else if (eventName === 'purchase') {
-      const revenue = typeof data.revenue === 'number' ? data.revenue : (typeof data.amount === 'number' ? data.amount : 0);
-      incrementDailyMetric({ isOrder: true, amount: revenue }).catch(() => {});
     }
 
     return NextResponse.json({ success: true });

@@ -15,6 +15,7 @@ import AnalyticsDashboard from './AnalyticsDashboard';
 import JarvisDashboard from './JarvisDashboard';
 import NewsletterTable from './NewsletterTable';
 import MessagesTable from './MessagesTable';
+import { STORAGE_KEYS } from '@/lib/session';
 
 interface DashboardClientWrapperProps {
   products: any[];
@@ -52,6 +53,15 @@ export default function DashboardClientWrapper({
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
 
   const unreadMessagesCount = (supportMessages || []).filter((m: any) => m.status === 'unread').length;
+
+  // Marca automaticamente questo browser/dispositivo come interno per escluderlo dalle analytics
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.ADMIN_IGNORE, '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   // Sync tab with URL on mount
   useEffect(() => {

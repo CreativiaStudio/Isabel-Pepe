@@ -21,8 +21,18 @@ export async function POST(req: Request) {
     const analytics = Boolean(categories?.analytics);
     const marketing = Boolean(categories?.marketing);
 
-    // 1. Salva o aggiorna il log del consenso in Supabase
-    const { data: consentData, error: consentError } = await supabaseAdmin
+    // 1. Verifica esistenza consent_id: consentito aggiornamento solo sullo stesso visitor_id
+    const { data: existingConsent } = await supabaseAdmin
+      .from('cookie_consents')
+      .select('consent_id, visitor_id')
+      .eq('consent_id', consentId)
+      .maybeSingle();
+
+    if (existingConsent && existingConsent.visitor_id && existingConsent.visitor_id !== visitorId) {
+      return NextResponse.json({ error: 'Consent ownership mismatch' }, { status: 403 });
+    }
+
+    const { error: consentError } = await supabaseAdmin
       .from('cookie_consents')
       .upsert({
         consent_id: consentId,
@@ -36,15 +46,13 @@ export async function POST(req: Request) {
         user_agent: userAgent,
         policy_version: '1.0',
         updated_at: new Date().toISOString(),
-      }, { onConflict: 'consent_id' })
-      .select()
-      .single();
+      }, { onConflict: 'consent_id' });
 
     if (consentError) {
       console.error('Error saving cookie consent in Supabase:', consentError);
     }
 
-    // 2. Se ci sono carrelli abbandonati per questo visitor_id, aggiorna il flag di marketing_consent
+    // 2. Se esiste un cookie consent proprietario per visitorId, sincronizza solo i record legati a quel visitorId + consentId
     await supabaseAdmin
       .from('abandoned_carts')
       .update({

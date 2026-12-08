@@ -3,9 +3,11 @@
 import { supabaseAdmin } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
 import { sendShippingNotificationEmail } from '@/lib/email';
+import { requireAdminSession } from '@/lib/auth-guard';
 
 // Fetch orders with optional status filter
 export async function getOrders(status?: string) {
+  await requireAdminSession();
   let query = supabaseAdmin
     .from('orders')
     .select('*')
@@ -25,6 +27,7 @@ export async function getOrders(status?: string) {
 
 // Update order status
 export async function updateOrderStatus(id: string, status: string, trackingCode?: string) {
+  await requireAdminSession();
   const updates: any = { status };
   
   if (status === 'shipped') {
@@ -68,6 +71,7 @@ export async function updateOrderStatus(id: string, status: string, trackingCode
 
 // Get dashboard stats
 export async function getDashboardStats() {
+  await requireAdminSession();
   const { data: orders } = await supabaseAdmin.from('orders').select('*');
   const { data: products } = await supabaseAdmin.from('products').select('stock, is_active');
 

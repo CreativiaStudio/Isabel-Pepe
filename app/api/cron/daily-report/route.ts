@@ -2,8 +2,20 @@ import { NextResponse } from 'next/server';
 import { generateText } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import { supabaseAdmin } from '@/lib/supabase';
+import { verifyAdminAuth } from '@/lib/auth-guard';
 
 export async function GET(req: Request) {
+  const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
+  const cronSecret = process.env.CRON_SECRET;
+  const hasCronAuth = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+
+  if (!hasCronAuth) {
+    const adminAuth = await verifyAdminAuth(req);
+    if (!adminAuth.authorized) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+  }
+
   try {
     // 1. Raccogli dati del giorno precedente
     const yesterday = new Date();

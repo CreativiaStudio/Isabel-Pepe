@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     template: "%s | Isabel Pepe",
   },
   description:
-    "Scopri l'Atelier Isabel Pepe: gioielli demi-fine in Oro 18K e Argento 925 pensati per essere indossati ogni giorno. Cofanetto luxury in velluto incluso, garanzia 24 mesi e spedizione express 48h.",
+    "Scopri Isabel Pepe demi-fine: gioielli in Oro 18K e Argento 925 pensati per essere indossati ogni giorno. Cofanetto regalo rigido luxury incluso e spedizione express 48h.",
   keywords: [
     "gioielli demi fine",
     "gioielli oro 18k donna",
@@ -80,11 +80,18 @@ export const metadata: Metadata = {
     follow: true,
   },
   verification: {
-    google: "zhBoVXVcROJG7C0ebSblYcbHgDkgAHx1dXss2fUGO58",
+    google: [
+      "zhBoVXVcROJG7C0ebSblYcbHgDkgAHx1dXss2fUGO58",
+      "kVekDptEdorPNiMLt3CsBK4cnx3MrkgODNpHBajoGcs",
+    ],
+  },
+  other: {
+    "facebook-domain-verification": "76sla2c4rnrgtunuxte5lwlruit9ga",
   },
 };
 
 import Header from "@/components/Header";
+import ChristmasPromoBar from "@/components/ChristmasPromoBar";
 import Footer from "@/components/Footer";
 import CartDrawer from "@/components/CartDrawer";
 import WishlistDrawer from "@/components/WishlistDrawer";
@@ -92,6 +99,7 @@ import CookieBanner from "@/components/CookieBanner";
 import PrivilegeClubModal from "@/components/PrivilegeClubModal";
 import Tracker from "@/components/Tracker";
 import TikTokPixel from "@/components/TikTokPixel";
+import TrackingScripts from "@/components/TrackingScripts";
 import { Suspense } from "react";
 
 export default function RootLayout({
@@ -111,12 +119,14 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(rootJsonLd) }}
         />
+        <TrackingScripts />
         <TikTokPixel />
       </head>
       <body className="min-h-full flex flex-col">
         <Suspense fallback={null}>
           <Tracker />
         </Suspense>
+        <ChristmasPromoBar />
         <Header />
         <main className="flex-1">{children}</main>
         <Footer />
