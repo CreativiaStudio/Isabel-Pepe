@@ -163,7 +163,7 @@ export default async function RegaliCompleannoPage() {
   };
 
   return (
-    <div className="bg-white min-h-screen pt-28 sm:pt-32 pb-24 text-[#1A1A1A]">
+    <div className="bg-white min-h-screen pt-20 sm:pt-24 pb-24 text-[#1A1A1A]">
       {/* JSON-LD Schemas */}
       <script
         type="application/ld+json"
@@ -179,7 +179,7 @@ export default async function RegaliCompleannoPage() {
       />
 
       {/* BREADCRUMB UI */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 mb-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 mb-4">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-gray-500 font-light">
           <Link href="/" className="hover:text-gray-900 transition-colors">
             Home
@@ -195,7 +195,7 @@ export default async function RegaliCompleannoPage() {
 
       {/* HERO SECTION EDITORIALE */}
       <section className="px-4 sm:px-6 mb-16 max-w-6xl mx-auto">
-        <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#C0A09A]/30 bg-[#0D0D0D] p-10 sm:p-16 lg:p-24 text-center">
+        <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#C0A09A]/30 bg-[#0D0D0D] p-8 sm:p-12 lg:p-16 text-center">
           <img
             src="/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg"
             alt="Cofanetto Regalo Luxury Isabel Pepe Compleanno"
