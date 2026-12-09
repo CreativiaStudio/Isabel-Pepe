@@ -66,7 +66,7 @@ export default function PackagingModal({ isOpen, onClose }: PackagingModalProps)
           {/* Immagine Packaging Fotorealistica */}
           <div className="relative rounded-xs overflow-hidden border border-[#EADFD9] bg-white shadow-md group">
             <img 
-              src="/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg" 
+              src="https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/03_cofanetto-luxury-packaging.jpg" 
               alt="Cofanetto Regalo Luxury Isabel Pepe con Certificato e Panno per Gioielli" 
               className="w-full h-[280px] sm:h-[380px] object-cover object-center group-hover:scale-102 transition-transform duration-700"
             />

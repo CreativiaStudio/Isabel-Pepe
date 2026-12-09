@@ -6,7 +6,6 @@ import Link from 'next/link';
 interface Slide {
   id: number;
   videoUrl: string;
-  fallbackUrl: string;
   subtitle: string;
   title: string;
   description: string;
@@ -19,7 +18,6 @@ const slides: Slide[] = [
   {
     id: 1,
     videoUrl: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/hero/isabel-pepe-hero-video-1.mp4',
-    fallbackUrl: '/Video per Hero/Isabel Pepe Hero1.mp4',
     subtitle: 'Demi-Fine Jewelry',
     title: 'Eterna\nBellezza',
     description: 'La nuova collezione. Lusso accessibile senza tempo disegnato con etica e passione.',
@@ -30,7 +28,6 @@ const slides: Slide[] = [
   {
     id: 2,
     videoUrl: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/hero/isabel-pepe-hero-video-2.mp4',
-    fallbackUrl: '/Video per Hero/Isabel Pepe Hero2.mp4',
     subtitle: 'Pietre di Pura Luce',
     title: 'Scintille\nd’Anima',
     description: 'Pietre ad altissima rifrazione con Taglio Brillante su Argento 925 e finiture in Oro 18K.',
@@ -41,7 +38,6 @@ const slides: Slide[] = [
   {
     id: 3,
     videoUrl: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/hero/isabel-pepe-hero-video-3.mp4',
-    fallbackUrl: '/Video per Hero/Isabel Pepe Hero3.mp4',
     subtitle: 'Edizioni Esclusive',
     title: 'L’Arte dell’\nEleganza',
     description: 'Creazioni senza tempo nate per illuminare ed esaltare ogni momento della tua vita.',
@@ -92,13 +88,6 @@ export default function HeroVideoSlider() {
                 }}
                 src={slide.videoUrl}
                 onEnded={() => handleVideoEnded(index)}
-                onError={(e) => {
-                  const target = e.currentTarget;
-                  if (!target.src.includes(slide.fallbackUrl)) {
-                    target.src = slide.fallbackUrl;
-                    target.play().catch(() => {});
-                  }
-                }}
                 muted
                 playsInline
                 preload="auto"

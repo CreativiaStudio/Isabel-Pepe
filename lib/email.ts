@@ -205,7 +205,7 @@ export async function sendAdminOrderNotificationEmail({
   isDemo?: boolean;
 }) {
   const { siteUrl } = getEmailConfig();
-  const logoUrl = `${siteUrl}/Brand/logo-email-rose-gold.png`;
+  const logoUrl = 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/logos/03_logo-email-rose-gold.png';
   const shortOrderId = (orderId || 'ORDINE').substring(0, 8).toUpperCase();
   const displayName = (customerName || '').trim() || customerEmail || 'Cliente';
   const totalFormatted = Number(amountTotal || 0).toFixed(2);
@@ -220,7 +220,7 @@ export async function sendAdminOrderNotificationEmail({
     ? ['sviluppo@creativiastudio.com']
     : ['sviluppo@creativiastudio.com', 'info@isabelpepe.com'];
 
-  const fallbackProductImg = `${siteUrl}/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg`;
+  const fallbackProductImg = 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/03_cofanetto-luxury-packaging.jpg';
   const itemsList = Array.isArray(items) && items.length > 0 ? items : [];
   const itemsRowsHtml = itemsList.length > 0
     ? itemsList
@@ -407,8 +407,8 @@ export function buildOrderConfirmationEmailHtml({
   isDemo?: boolean;
 }): string {
   const { siteUrl } = getEmailConfig();
-  const logoUrl = `${siteUrl}/Brand/logo-email-rose-gold.png`;
-  const fallbackProductImg = `${siteUrl}/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg`;
+  const logoUrl = 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/logos/03_logo-email-rose-gold.png';
+  const fallbackProductImg = 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/03_cofanetto-luxury-packaging.jpg';
   const shortOrderId = (orderId || 'ORDINE').substring(0, 8).toUpperCase();
   const formattedAddress = escHtml(formatOrderShippingAddress(shippingAddress));
 
@@ -750,8 +750,8 @@ export function generatePrivilegeWelcomeEmailHtml({
   assetBaseUrl?: string;
 }): string {
   const displayName = firstName?.trim() || 'Cliente Esclusiva';
-  const assetOrigin = (assetBaseUrl || SITE_URL).replace(/\/$/, '');
-  const logoUrl = `${assetOrigin}/Brand/logo-email-rose-gold.png`;
+  void assetBaseUrl;
+  const logoUrl = 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/logos/03_logo-email-rose-gold.png';
   const nataleUrl = `${SITE_URL}/regali/natale`;
   const privacyUrl = `${SITE_URL}/privacy`;
   const unsubscribeUrl = `${SITE_URL}/privacy#unsubscribe`;
@@ -1585,8 +1585,8 @@ export function buildAbandonedCartEmailHtml({
   openPixelUrl?: string;
 }): string {
   const { siteUrl } = getEmailConfig();
-  const assetOrigin = (assetBaseUrl || siteUrl).replace(/\/$/, '');
-  const logoUrl = `${assetOrigin}/Brand/logo-email-rose-gold.png`;
+  void assetBaseUrl;
+  const logoUrl = 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/logos/03_logo-email-rose-gold.png';
   const ctaUrl = recoveryUrl || `${siteUrl}/shop?coupon=${encodeURIComponent(couponCode)}`;
   const greetingName = customerName && customerName.trim() ? customerName.trim() : 'Gentile Ospite';
 
@@ -1607,7 +1607,7 @@ export function buildAbandonedCartEmailHtml({
       const imgUrl =
         item.image && item.image.startsWith('http')
           ? item.image
-          : `${siteUrl}/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg`;
+          : 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/03_cofanetto-luxury-packaging.jpg';
       return `
         <tr>
           <td style="padding: 16px 0; border-bottom: 1px solid #EFE5E0;">

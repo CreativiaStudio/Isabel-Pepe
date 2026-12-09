@@ -69,7 +69,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
   if (isPearl) {
     return {
       certificateType: 'pearl_gold',
-      certificateImage: '/Brand/certificato_perle_oro18k.webp',
+      certificateImage: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/03_certificato-perle-oro18k.webp',
       hasGraTabs: false,
       badgeTitle: "Garanzia Ufficiale di Qualità",
       badgeSubtitle: "Certificato Perle Naturali d'Acqua Dolce & Oro 18K",
@@ -79,7 +79,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
         {
           id: 'card',
           label: '1. Certificato Ufficiale Perle',
-          imageSrc: '/Brand/certificato_perle_oro18k.webp',
+          imageSrc: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/03_certificato-perle-oro18k.webp',
           alt: "Certificato di Autenticità Perle Naturali e Oro 18K",
           badge: "Perle & Oro 18K",
           description: "Certificato ufficiale nominale che attesta la naturalezza e coltivazione delle perle d'acqua dolce e la placcatura in Oro 18K (1.0 Micron)."
@@ -87,7 +87,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
         {
           id: 'flatlay',
           label: '2. Studio Flatlay & Packaging',
-          imageSrc: '/Brand/certificato_perle_flatlay.webp',
+          imageSrc: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/04_certificato-perle-flatlay.webp',
           alt: "Studio Flatlay Cofanetto e Certificato Perle",
           badge: "Studio Set",
           description: "Presentazione editoriale del certificato di autenticità con cofanetto luxury e nastro in seta."
@@ -142,7 +142,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
     if (isGold) {
       return {
         certificateType: 'moissanite_gold',
-        certificateImage: '/Brand/certificato_moissanite_oro18k.webp',
+        certificateImage: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/01_certificato-moissanite-oro18k.webp',
         hasGraTabs: true,
         badgeTitle: "Doppia Certificazione Inclusa",
         badgeSubtitle: "Libretto Gemmologico GRA + Card di Garanzia & Certificato Oro 18K",
@@ -152,7 +152,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
           {
             id: 'report',
             label: '1. Libretto GRA',
-            imageSrc: '/Brand/gra_report_interno_privacy.webp',
+            imageSrc: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/06_gra-report-interno-privacy.webp',
             alt: "Moissanite Grading Report Ufficiale GRA",
             badge: "VVS1 D-Color",
             description: "Report gemmologico completo GRA con analisi di colore D, purezza VVS1, simmetria, proporzioni e taglio Excellent."
@@ -160,7 +160,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
           {
             id: 'card',
             label: '2. Card GRA',
-            imageSrc: '/Brand/gra_card_privacy.webp',
+            imageSrc: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/07_gra-card-privacy.webp',
             alt: "Card Rigida Magnetica di Garanzia GRA",
             badge: "Serial ID",
             description: "Card rigida con QR Code univoco e codice matricola per la registrazione e verifica online sul registro globale GRA."
@@ -168,7 +168,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
           {
             id: 'cover',
             label: '3. Copertina GRA',
-            imageSrc: '/Brand/gra_libretto_esterno.webp',
+            imageSrc: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/08_gra-libretto-esterno.webp',
             alt: "Copertina Ufficiale Documento GRA Moissanite",
             badge: "Original",
             description: "Custodia protettiva rigida originale Global Gemological Research Academy."
@@ -176,7 +176,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
           {
             id: 'brand',
             label: '4. Certificato Isabel Pepe Oro 18K',
-            imageSrc: '/Brand/certificato_moissanite_oro18k.webp',
+            imageSrc: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/01_certificato-moissanite-oro18k.webp',
             alt: "Certificato di Autenticità Isabel Pepe Oro 18K",
             badge: "Oro 18K",
             description: "Attesta la fusione in 100% Argento Sterling 925 Nichel-Free, placcatura Oro 18K (1.0 Micron) e Nano-Sigillo E-Coating."
@@ -200,7 +200,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
     } else {
       return {
         certificateType: 'moissanite_rhodium',
-        certificateImage: '/Brand/certificato_moissanite_rodio.webp',
+        certificateImage: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/02_certificato-moissanite-rodio.webp',
         hasGraTabs: true,
         badgeTitle: "Doppia Certificazione Inclusa",
         badgeSubtitle: "Libretto Gemmologico GRA + Card di Garanzia & Certificato Rodio",
@@ -210,7 +210,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
           {
             id: 'report',
             label: '1. Libretto GRA',
-            imageSrc: '/Brand/gra_report_interno_privacy.webp',
+            imageSrc: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/06_gra-report-interno-privacy.webp',
             alt: "Moissanite Grading Report Ufficiale GRA",
             badge: "VVS1 D-Color",
             description: "Report gemmologico completo GRA con analisi di colore D, purezza VVS1, simmetria, proporzioni e taglio Excellent."
@@ -218,7 +218,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
           {
             id: 'card',
             label: '2. Card GRA',
-            imageSrc: '/Brand/gra_card_privacy.webp',
+            imageSrc: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/07_gra-card-privacy.webp',
             alt: "Card Rigida Magnetica di Garanzia GRA",
             badge: "Serial ID",
             description: "Card rigida con QR Code univoco e codice matricola per la registrazione e verifica online sul registro globale GRA."
@@ -226,7 +226,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
           {
             id: 'cover',
             label: '3. Copertina GRA',
-            imageSrc: '/Brand/gra_libretto_esterno.webp',
+            imageSrc: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/08_gra-libretto-esterno.webp',
             alt: "Copertina Ufficiale Documento GRA Moissanite",
             badge: "Original",
             description: "Custodia protettiva rigida originale Global Gemological Research Academy."
@@ -234,7 +234,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
           {
             id: 'brand',
             label: '4. Certificato Isabel Pepe Rodio',
-            imageSrc: '/Brand/certificato_moissanite_rodio.webp',
+            imageSrc: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/02_certificato-moissanite-rodio.webp',
             alt: "Certificato di Autenticità Isabel Pepe Rodio Puro",
             badge: "Rodio Puro",
             description: "Attesta la fusione in 100% Argento Sterling 925 Nichel-Free, finitura in Rodio Puro a Specchio e Nano-Sigillo E-Coating."
@@ -261,7 +261,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
   // Tier 4: Sterling Silver / Crystals / Noble Metals (e.g. ASB3093 Cristalli Rosa)
   return {
     certificateType: 'silver_crystals',
-    certificateImage: '/Brand/certificato_argento925.webp',
+    certificateImage: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/05_certificato-argento925.webp',
     hasGraTabs: false,
     badgeTitle: "Garanzia Ufficiale di Qualità",
     badgeSubtitle: `Certificato di Autenticità & Metalli Nobili ${isGold ? 'Oro 18K' : 'Rodio Puro'}`,
@@ -271,7 +271,7 @@ export function getProductCertificateInfo(product: ProductInput = {}): ProductCe
       {
         id: 'card',
         label: '1. Certificato Argento Sterling 925',
-        imageSrc: '/Brand/certificato_argento925.webp',
+        imageSrc: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/certificates/web/05_certificato-argento925.webp',
         alt: "Certificato di Autenticità Argento Sterling 925",
         badge: "Argento S925",
         description: "Certificato ufficiale di autenticità per creazioni in Argento Sterling 925 e metalli nobili placcati con sigillo E-Coating."

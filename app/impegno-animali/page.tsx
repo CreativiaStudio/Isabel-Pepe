@@ -69,7 +69,7 @@ export default function ImpegnoAnimaliPage() {
           <div className="lg:col-span-5 relative group">
             <div className="relative overflow-hidden rounded-3xl aspect-[4/5] shadow-xl border border-[#F0E6E1] bg-[#FAF8F5]">
               <img 
-                src="/Brand/elena-isabel-pepe-impegno-animali.jpg?v=2" 
+                src="https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/04_impegno-animali-elena.jpg" 
                 alt="Elena Isabel Pepe — Amore e impegno etico per la salvaguardia degli animali" 
                 className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
               />
@@ -97,7 +97,7 @@ export default function ImpegnoAnimaliPage() {
             <div className="lg:col-span-5 order-2 lg:order-1 relative">
               <div className="relative overflow-hidden rounded-3xl aspect-[4/5] shadow-lg border border-[#F0E6E1] bg-white">
                 <img 
-                  src="/Brand/isabel-pepe-donazione-volontari-cura-animali.webp" 
+                  src="https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/05_donazione-volontari-cura-animali.webp" 
                   alt="Isabel Pepe donazione volontari indipendenti soccorso e cura animali" 
                   className="w-full h-full object-cover object-center"
                 />

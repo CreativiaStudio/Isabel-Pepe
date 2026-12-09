@@ -29,7 +29,7 @@ export default function AssistenzaClientiPage() {
         {/* HERO SECTION */}
         <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#F0E6E1] mb-12 aspect-[16/9] sm:aspect-[21/9] bg-[#FAF8F5]">
           <img 
-            src="/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg" 
+            src="https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/03_cofanetto-luxury-packaging.jpg" 
             alt="Isabel Pepe — Servizio Clienti & Cofanetto Luxury" 
             className="w-full h-full object-cover object-center"
           />

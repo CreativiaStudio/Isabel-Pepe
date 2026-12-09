@@ -6,7 +6,7 @@
 export const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.isabelpepe.com';
 export const ORG_ID = `${BASE_URL}/#organization`;
 export const WEBSITE_ID = `${BASE_URL}/#website`;
-export const LOGO_URL = `${BASE_URL}/Brand/logo-isabel-pepe.png`;
+export const LOGO_URL = 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/logos/01_logo-isabel-pepe.png';
 
 export interface ProductSchemaInput {
   name: string;
@@ -49,7 +49,7 @@ export function getOrganizationAndWebsiteSchema() {
           width: 800,
           height: 800,
         },
-        image: `${BASE_URL}/Brand/chi_siamo_hero.jpg`,
+        image: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/02_chi-siamo-hero.jpg',
         description:
           'Isabel Pepe demi-fine: gioielli italiani in Argento Sterling 925, placcatura Oro 18K a spessore (1.0µm) ed E-Coating nano-protettivo. Packaging luxury con cofanetto regalo rigido incluso e donazione del 5% per la salvaguardia degli animali.',
         slogan: "L'Arte di Splendere",
