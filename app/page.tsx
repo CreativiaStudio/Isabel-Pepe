@@ -5,17 +5,42 @@ import CategoryCardSlider from '@/components/CategoryCardSlider';
 import Link from 'next/link';
 import { Sparkles, ShieldCheck, Gift, HeartHandshake } from 'lucide-react';
 
+const FEATURED_SLUGS = [
+  'orecchini-jos-phine',
+  'mon-amour-royale',
+  'set-vivienne',
+  'set-glow-ribbon',
+];
+
 export default async function Home() {
-  // Fetch di 4 prodotti in evidenza dal DB per la sezione "I Più Amati"
+  // Fetch dei 4 prodotti in evidenza nell'ordine esatto richiesto per "Le Creazioni più Amate"
   let featuredProducts: any[] = [];
   try {
     const { data } = await supabase
       .from('products')
       .select('*')
       .eq('is_active', true)
-      .not('image_primary', 'is', null)
-      .limit(4);
-    if (data) featuredProducts = data;
+      .in('slug', FEATURED_SLUGS);
+
+    if (data && data.length > 0) {
+      featuredProducts = [...data].sort(
+        (a, b) => FEATURED_SLUGS.indexOf(a.slug) - FEATURED_SLUGS.indexOf(b.slug)
+      );
+    }
+
+    if (featuredProducts.length < 4) {
+      const existingIds = new Set(featuredProducts.map((p) => p.id));
+      const { data: fallback } = await supabase
+        .from('products')
+        .select('*')
+        .eq('is_active', true)
+        .not('image_primary', 'is', null)
+        .limit(8);
+      for (const item of fallback || []) {
+        if (featuredProducts.length >= 4) break;
+        if (!existingIds.has(item.id)) featuredProducts.push(item);
+      }
+    }
   } catch (err) {
     console.error('Home product fetch error:', err);
   }
