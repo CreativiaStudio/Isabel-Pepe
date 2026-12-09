@@ -54,7 +54,7 @@ export async function POST(req: Request) {
       return NextResponse.json({
         success: true,
         message: 'Iscrizione completata',
-        coupon: 'PRIVILEGE10',
+        coupon: 'NATALE20',
       });
     }
 
@@ -222,7 +222,7 @@ export async function POST(req: Request) {
             customerName: subscriberFirstName
               ? `${subscriberFirstName}${subscriberLastName ? ` ${subscriberLastName}` : ''}`
               : undefined,
-            couponCode: 'PRIVILEGE10',
+            couponCode: 'NATALE20',
           });
         }
       } catch (emailErr) {
@@ -233,8 +233,8 @@ export async function POST(req: Request) {
     // 9. Return Luxury Welcome Response
     return NextResponse.json({
       success: true,
-      message: 'Benvenuta nel Privilege Club',
-      coupon: 'PRIVILEGE10',
+      message: 'Benvenuta nell\'Universo Isabel Pepe',
+      coupon: 'NATALE20',
     });
   } catch (error: any) {
     console.error('Newsletter subscribe endpoint error:', error);
