@@ -18,7 +18,7 @@ export default function Footer() {
               ISABEL PEPE
             </h2>
             <p className="font-sans text-[#D6CECA] text-xs sm:text-[13px] leading-relaxed font-normal tracking-wide max-w-md mb-6">
-              Gioielli in Argento Sterling 925 bagnati in Oro 18K e Moissanite certificata GRA. Eleganza discreta, pensata per durare.
+              Gioielli in Argento Sterling 925 placcati in Oro 18K ad alto spessore e Moissanite certificata GRA. Eleganza discreta, pensata per durare.
             </p>
 
             {/* Social Links con Icone Vettoriali Ufficiali */}
