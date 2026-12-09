@@ -261,7 +261,7 @@ export default function LoginPage() {
         {/* Banner Editoriale Hero Sinistro */}
         <div className="hidden md:block relative h-full bg-[#1A1A1A] min-h-[520px]">
           <img 
-            src="/Brand/login_hero.jpg" 
+            src="https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/07_login-hero.jpg" 
             alt="Isabel Pepe Atelier" 
             className="absolute inset-0 w-full h-full object-cover opacity-85"
           />

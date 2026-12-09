@@ -40,7 +40,7 @@ export const metadata: Metadata = {
       'L\'arte del dono perfetto: creazioni Isabel Pepe demi-fine in Argento 925 e Oro 18K, custodite nell\'iconico cofanetto regalo rigido luxury con panno e certificato.',
     images: [
       {
-        url: `${BASE_URL}/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg`,
+        url: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/03_cofanetto-luxury-packaging.jpg',
         width: 1200,
         height: 630,
         alt: 'Cofanetto Regalo Luxury Isabel Pepe con Gioielli Demi-Fine',
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     title: 'Idee Regalo Gioielli per Donna | Isabel Pepe Atelier',
     description:
       'Gioielli raffinati in Oro 18K e Moissanite con cofanetto luxury pronto per essere donato. Spedizione express 24/48h gratuita.',
-    images: [`${BASE_URL}/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg`],
+    images: ['https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/03_cofanetto-luxury-packaging.jpg'],
   },
 };
 
@@ -182,7 +182,7 @@ export default async function RegaliDonnaElegantePage() {
         <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#C0A09A]/30 bg-[#0D0D0D] p-8 sm:p-12 lg:p-16 text-center">
           {/* Full-bleed Luxury Packaging Background + Dark Gradient Overlay */}
           <img
-            src="/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg"
+            src="https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/03_cofanetto-luxury-packaging.jpg"
             alt="Cofanetto Regalo Luxury Isabel Pepe"
             className="absolute inset-0 w-full h-full object-cover opacity-40 scale-105"
           />
@@ -299,7 +299,7 @@ export default async function RegaliDonnaElegantePage() {
             {/* Visual Cofanetto */}
             <div className="relative rounded-2xl overflow-hidden border border-[#EADFD9] shadow-md group">
               <img
-                src="/Brand/cofanetto-luxury-packaging-isabel-pepe.jpg"
+                src="https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/03_cofanetto-luxury-packaging.jpg"
                 alt="Cofanetto Regalo Luxury Isabel Pepe con Certificato e Panno per Gioielli"
                 className="w-full h-[320px] sm:h-[420px] object-cover object-center group-hover:scale-103 transition-transform duration-700"
               />

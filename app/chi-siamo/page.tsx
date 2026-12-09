@@ -29,7 +29,7 @@ export default function ChiSiamoPage() {
         {/* Banner Fotografico Luxury */}
         <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#F0E6E1] mb-12 aspect-[16/9] sm:aspect-[21/9] bg-[#FAF8F5]">
           <img 
-            src="/Brand/chi_siamo_hero.jpg" 
+            src="https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/02_chi-siamo-hero.jpg" 
             alt="Isabel Pepe — L'Arte di Splendere e la Musa Ispiratrice" 
             className="w-full h-full object-cover object-[center_35%]"
           />

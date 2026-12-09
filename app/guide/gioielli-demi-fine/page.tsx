@@ -48,7 +48,7 @@ export const metadata: Metadata = {
       'Guida completa alla gioielleria Demi-Fine: scopri i segreti dell\'Argento 925, placcatura Oro 18K a spessore, E-Coating nano-protettivo e Moissanite GRA.',
     images: [
       {
-        url: `${BASE_URL}/Brand/chi_siamo_hero.jpg`,
+        url: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/02_chi-siamo-hero.jpg',
         width: 1200,
         height: 630,
         alt: 'Guida Ufficiale ai Gioielli Demi-Fine Isabel Pepe',
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
     title: 'Guida ai Gioielli Demi-Fine: Significato, Materiali e Cura | Isabel Pepe',
     description:
       'Tutto ciò che devi sapere sulla gioielleria demi-fine: perché colma il divario tra bigiotteria economica e alta gioielleria inaccessibile.',
-    images: [`${BASE_URL}/Brand/chi_siamo_hero.jpg`],
+    images: ['https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/02_chi-siamo-hero.jpg'],
   },
 };
 
@@ -153,13 +153,13 @@ export default async function GuidaGioielliDemiFinePage() {
       name: 'Isabel Pepe',
       logo: {
         '@type': 'ImageObject',
-        url: `${BASE_URL}/Brand/logo-isabel-pepe.png`
+        url: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/logos/01_logo-isabel-pepe.png'
       }
     },
     datePublished: '2026-01-15T09:00:00+01:00',
     dateModified: '2026-08-23T12:00:00+02:00',
     mainEntityOfPage: `${BASE_URL}/guide/gioielli-demi-fine`,
-    image: `${BASE_URL}/Brand/chi_siamo_hero.jpg`
+    image: 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/02_chi-siamo-hero.jpg'
   };
 
   const representativeProduct = products[0] || {
@@ -233,7 +233,7 @@ export default async function GuidaGioielliDemiFinePage() {
         {/* Featured Image */}
         <div className="mt-10 rounded-3xl overflow-hidden shadow-xl border border-[#F0E6E1] bg-[#FAF8F5] aspect-[16/9] sm:aspect-[21/9]">
           <img
-            src="/Brand/chi_siamo_hero.jpg"
+            src="https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/02_chi-siamo-hero.jpg"
             alt="L'Atelier Isabel Pepe e la Creazione dei Gioielli Demi-Fine"
             className="w-full h-full object-cover object-center"
           />

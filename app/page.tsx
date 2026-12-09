@@ -222,7 +222,7 @@ export default async function Home() {
       <section className="relative py-32 sm:py-40 px-6 text-center overflow-hidden bg-[#141414] text-white">
         {/* Immagine di Sfondo Editoriale (Seta & Marmo Nero con Punto Luce & Tennis Isabel Pepe) */}
         <img 
-          src="/Brand/manifesto_bg.jpg?v=p1" 
+          src="https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/01_manifesto-bg.jpg" 
           alt="Isabel Pepe Luxury Atmosphere" 
           className="absolute inset-0 w-full h-full object-cover object-center scale-105 filter brightness-[0.8] contrast-[1.05]"
         />
