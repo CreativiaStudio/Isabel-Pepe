@@ -729,7 +729,7 @@ export async function sendShippingConfirmationEmail(
   });
 }
 
-// 3. EMAIL BENVENUTA ATELIER PRIVÉ & PRIVILEGE CLUB (PRIVILEGE10)
+// 3. EMAIL BENVENUTA UNIVERSO ISABEL PEPE & PROMO NATALE (NATALE20)
 export interface PrivilegeWelcomeEmailParams {
   to?: string;
   email?: string;
@@ -737,19 +737,27 @@ export interface PrivilegeWelcomeEmailParams {
   firstName?: string;
   customerName?: string;
   couponCode?: string;
+  assetBaseUrl?: string;
 }
 
 export function generatePrivilegeWelcomeEmailHtml({
   firstName,
-  couponCode = 'PRIVILEGE10',
+  couponCode = 'NATALE20',
+  assetBaseUrl,
 }: {
   firstName?: string;
   couponCode?: string;
+  assetBaseUrl?: string;
 }): string {
   const displayName = firstName?.trim() || 'Cliente Esclusiva';
-  const shopUrl = `${SITE_URL}/shop`;
+  const assetOrigin = (assetBaseUrl || SITE_URL).replace(/\/$/, '');
+  const logoUrl = `${assetOrigin}/Brand/logo-email-rose-gold.png`;
+  const nataleUrl = `${SITE_URL}/regali/natale`;
   const privacyUrl = `${SITE_URL}/privacy`;
   const unsubscribeUrl = `${SITE_URL}/privacy#unsubscribe`;
+  const normalizedCode = couponCode.trim().toUpperCase();
+  const discountPercent = normalizedCode === 'NATALE30' ? 30 : normalizedCode === 'NATALE20' ? 20 : 10;
+  const isChristmas = normalizedCode.startsWith('NATALE');
 
   return `<!DOCTYPE html>
 <html lang="it">
@@ -757,104 +765,124 @@ export function generatePrivilegeWelcomeEmailHtml({
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>Benvenuta nell'Atelier Privé — Isabel Pepe</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>${isChristmas ? `Speciale Natale -${discountPercent}%` : 'Benvenuta nell\'Universo Isabel Pepe'} — Isabel Pepe</title>
+  <style type="text/css">
+    :root { color-scheme: light dark; supported-color-schemes: light dark; }
+    @media (prefers-color-scheme: dark) {
+      .ip-logo-area { background-color: #FFFFFF !important; background-image: linear-gradient(#FFFFFF, #FFFFFF) !important; }
+      .ip-logo-sub { color: #5C242D !important; }
+    }
+    [data-ogsc] .ip-logo-area { background-color: #FFFFFF !important; background-image: linear-gradient(#FFFFFF, #FFFFFF) !important; }
+    [data-ogsc] .ip-logo-sub { color: #5C242D !important; }
+  </style>
 </head>
-<body style="margin: 0; padding: 40px 15px; background-color: #FAF8F5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #0D0D0D; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;">
-  <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #EADFD9; border-radius: 4px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04); overflow: hidden;">
+<body style="margin: 0; padding: 32px 14px; background-color: #FAF7F4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #0D0D0D; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;">
+  <div style="display: none; font-size: 1px; color: #FAF7F4; line-height: 1px; max-height: 0px; max-width: 0px; opacity: 0; overflow: hidden; mso-hide: all;">
+    Il tuo codice ${escHtml(normalizedCode)} (-${discountPercent}% di sconto) è pronto. Cofanetto regalo rigido luxury e spedizione express 48h inclusi.
+  </div>
+  <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #E6D1CA; border-radius: 4px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04); overflow: hidden;">
     
-    <!-- Top Decorative Line -->
+    <!-- Top Decorative Line (Couture Burgundy & Champagne) -->
     <tr>
-      <td style="height: 3px; background: linear-gradient(90deg, #8A5E58 0%, #C0A09A 50%, #8A5E58 100%);"></td>
+      <td style="height: 4px; background: linear-gradient(90deg, #4A1F26 0%, #C8969A 50%, #4A1F26 100%); font-size: 0; line-height: 0;">&nbsp;</td>
     </tr>
 
-    <!-- Header Section -->
+    ${isChristmas ? `
+    <!-- Festive Edition Strip -->
     <tr>
-      <td style="padding: 48px 36px 28px 36px; text-align: center;">
-        <p style="margin: 0 0 10px 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.35em; color: #8A5E58; font-weight: 700;">
-          GIOIELLERIA DEMI-FINE ITALIANA
+      <td style="background-color: #4A1F26; padding: 9px 20px; text-align: center; border-bottom: 1px solid #C9A882;">
+        <p style="margin: 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.28em; color: #F4E6D4; font-weight: 700;">
+          EDIZIONE NATALE &middot; PRIVILEGIO RISERVATO -${discountPercent}%
         </p>
-        <h1 style="margin: 0 0 12px 0; font-family: 'Playfair Display', 'Times New Roman', Times, Georgia, serif; font-size: 32px; letter-spacing: 0.25em; text-transform: uppercase; color: #C0A09A; font-weight: 700; line-height: 1.2;">
-          ISABEL PEPE
-        </h1>
-        <div style="height: 1px; width: 64px; background-color: #C0A09A; margin: 0 auto 20px auto;"></div>
-        <p style="margin: 0; font-family: 'Playfair Display', 'Times New Roman', Times, Georgia, serif; font-size: 16px; letter-spacing: 0.22em; text-transform: uppercase; color: #0D0D0D; font-weight: 600;">
-          L'UNIVERSO ISABEL PEPE
-        </p>
+      </td>
+    </tr>
+    ` : ''}
+
+    <!-- Header Section with Official Rose Gold Logo -->
+    <tr>
+      <td class="ip-logo-area" bgcolor="#FFFFFF" style="padding: 32px 32px 22px 32px; text-align: center; background-color: #FFFFFF; background-image: linear-gradient(#FFFFFF, #FFFFFF); border-bottom: 1px solid #F3EAE5;">
+        <div style="display: inline-block; background-color: #FFFFFF; background-image: linear-gradient(#FFFFFF, #FFFFFF); padding: 6px 14px; border-radius: 4px;">
+          <img src="${logoUrl}" alt="Isabel Pepe" width="175" style="display: block; margin: 0 auto; width: 175px; max-width: 175px; height: auto;" />
+        </div>
       </td>
     </tr>
 
     <!-- Welcome Body -->
     <tr>
-      <td style="padding: 0 36px 32px 36px; text-align: center;">
-        <h2 style="margin: 0 0 18px 0; font-family: 'Playfair Display', 'Times New Roman', Times, Georgia, serif; font-size: 24px; color: #0D0D0D; font-weight: 500; letter-spacing: 0.04em; line-height: 1.35;">
-          Benvenuta nell'Universo Isabel Pepe
+      <td style="padding: 30px 34px 32px 34px; text-align: center;">
+        <h2 style="margin: 0 0 16px 0; font-family: 'Playfair Display', 'Times New Roman', Times, Georgia, serif; font-size: 24px; color: #0D0D0D; font-weight: 500; letter-spacing: 0.04em; line-height: 1.35;">
+          Benvenuta nell&apos;Universo Isabel Pepe
         </h2>
-        <p style="margin: 0 0 18px 0; font-size: 14px; line-height: 1.75; color: #4A4A4A;">
-          Gentile <strong>${displayName}</strong>, è un piacere darti il benvenuto nell'<strong>Universo Isabel Pepe</strong>.
+        <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.75; color: #4A4A4A;">
+          Gentile <strong>${escHtml(displayName)}</strong>, è un piacere accoglierti nel mondo <strong>Isabel Pepe</strong>.
         </p>
-        <p style="margin: 0 0 28px 0; font-size: 14px; line-height: 1.75; color: #4A4A4A;">
-          La tua iscrizione ti apre le porte alle nostre creazioni di gioielleria demi-fine: argento 925, placcatura oro 18K a spessore, pietre di pura luce e vantaggi dedicati.
+        <p style="margin: 0 0 26px 0; font-size: 14px; line-height: 1.75; color: #4A4A4A;">
+          ${isChristmas
+            ? `Per celebrare il Natale abbiamo unito il tuo benvenuto alla nostra promozione festiva: hai subito il <strong style="color: #4A1F26;">${discountPercent}% di sconto</strong> sulle nostre creazioni in Argento 925, Oro 18K a spessore e pietre di pura luce.`
+            : `La tua iscrizione ti apre le porte alle nostre creazioni di gioielleria demi-fine: argento 925, placcatura oro 18K a spessore, pietre di pura luce e vantaggi dedicati.`}
         </p>
 
         <!-- Luxury Coupon Box -->
-        <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #FAF7F5; border: 1px solid #E4D5CE; border-radius: 4px; margin: 0 0 36px 0;">
+        <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #FAF3F0; border: 1px solid #C8969A; border-radius: 4px; margin: 0 0 32px 0;">
           <tr>
-            <td style="padding: 28px 24px; text-align: center;">
-              <p style="margin: 0 0 8px 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3em; color: #8A5E58; font-weight: 700;">
-                IL TUO DONO DI BENVENUTO ESCLUSIVO
+            <td style="padding: 26px 22px; text-align: center;">
+              <p style="margin: 0 0 8px 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.28em; color: #5C242D; font-weight: 700;">
+                ${isChristmas ? 'SPECIALE NATALE · PRIVILEGIO DI BENVENUTO' : 'IL TUO DONO DI BENVENUTO ESCLUSIVO'}
               </p>
-              <p style="margin: 0 0 16px 0; font-family: 'Playfair Display', 'Times New Roman', Times, serif; font-size: 24px; font-weight: 600; color: #0D0D0D; letter-spacing: 0.05em;">
-                10% di Privilegio Riservato
+              <p style="margin: 0 0 16px 0; font-family: 'Playfair Display', 'Times New Roman', Times, serif; font-size: 26px; font-weight: 600; color: #4A1F26; letter-spacing: 0.04em;">
+                -${discountPercent}% Riservato per Te
               </p>
-              <div style="display: inline-block; background-color: #FFFFFF; border: 1px dashed #C0A09A; padding: 14px 32px; border-radius: 2px; margin-bottom: 12px;">
-                <span style="font-family: 'Courier New', Courier, monospace; font-size: 22px; font-weight: bold; letter-spacing: 0.28em; color: #0D0D0D;">
-                  ${couponCode}
+              <div style="display: inline-block; background-color: #FFFFFF; border: 1.5px dashed #8A5A5E; padding: 14px 32px; border-radius: 2px; margin-bottom: 14px;">
+                <span style="font-family: 'Courier New', Courier, monospace; font-size: 22px; font-weight: bold; letter-spacing: 0.28em; color: #4A1F26;">
+                  ${escHtml(normalizedCode)}
                 </span>
               </div>
-              <p style="margin: 0; font-size: 12px; color: #736763; line-height: 1.5;">
-                Inserisci questo codice al checkout sul tuo prossimo ordine per applicare immediatamente il 10% di sconto sul tuo primo gioiello.
+              <p style="margin: 0; font-size: 12px; color: #6E494E; line-height: 1.55;">
+                Il codice <strong>${escHtml(normalizedCode)}</strong> si applica in automatico nel carrello usando questa email, oppure inserendolo prima di procedere alla cassa per ottenere subito il <strong>${discountPercent}% di sconto</strong>.
               </p>
             </td>
           </tr>
         </table>
 
         <!-- 3 Privilege Perks Section -->
-        <div style="text-align: left; margin-bottom: 36px; padding: 24px 20px; background-color: #FFFFFF; border-top: 1px solid #F0EAE6; border-bottom: 1px solid #F0EAE6;">
-          <p style="margin: 0 0 20px 0; text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.25em; color: #8A5E58; font-weight: 700;">
-            I VANTAGGI DI ISABEL PEPE PRIVILEGE
+        <div style="text-align: left; margin-bottom: 32px; padding: 22px 20px; background-color: #FFFFFF; border-top: 1px solid #F0EAE6; border-bottom: 1px solid #F0EAE6;">
+          <p style="margin: 0 0 18px 0; text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.25em; color: #5C242D; font-weight: 700;">
+            COSA INCLUDE LA TUA CREAZIONE
           </p>
 
-          <table width="100%" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 16px;">
+          <table width="100%" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 14px;">
             <tr>
               <td width="36" valign="top" style="padding-top: 2px;">
-                <span style="display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; background-color: #FAF7F5; border: 1px solid #C0A09A; color: #8A5E58; font-size: 11px; font-weight: bold;">
+                <span style="display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; background-color: #FAF3F0; border: 1px solid #C8969A; color: #4A1F26; font-size: 11px; font-weight: bold;">
                   1
                 </span>
               </td>
               <td valign="top">
-                <p style="margin: 0 0 4px 0; font-family: 'Playfair Display', 'Times New Roman', Times, serif; font-size: 15px; font-weight: 600; color: #0D0D0D;">
-                  Creazioni & Selezioni Esclusive
+                <p style="margin: 0 0 3px 0; font-family: 'Playfair Display', 'Times New Roman', Times, serif; font-size: 15px; font-weight: 600; color: #0D0D0D;">
+                  Cofanetto Regalo Rigido Luxury
                 </p>
                 <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #666666;">
-                  Scopri in anteprima le nuove creazioni, le parure e i gioielli d'alta gamma selezionati per te.
+                  Ogni gioiello demi-fine arriva pronto da donare con custodia rigida firmata, certificato ufficiale e panno in microfibra inclusi.
                 </p>
               </td>
             </tr>
           </table>
 
-          <table width="100%" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 16px;">
+          <table width="100%" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 14px;">
             <tr>
               <td width="36" valign="top" style="padding-top: 2px;">
-                <span style="display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; background-color: #FAF7F5; border: 1px solid #C0A09A; color: #8A5E58; font-size: 11px; font-weight: bold;">
+                <span style="display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; background-color: #FAF3F0; border: 1px solid #C8969A; color: #4A1F26; font-size: 11px; font-weight: bold;">
                   2
                 </span>
               </td>
               <td valign="top">
-                <p style="margin: 0 0 4px 0; font-family: 'Playfair Display', 'Times New Roman', Times, serif; font-size: 15px; font-weight: 600; color: #0D0D0D;">
-                  Doni & Inviti Riservati
+                <p style="margin: 0 0 3px 0; font-family: 'Playfair Display', 'Times New Roman', Times, serif; font-size: 15px; font-weight: 600; color: #0D0D0D;">
+                  Spedizione Express 48h Gratuita
                 </p>
                 <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #666666;">
-                  Attenzioni dedicate, regali di compleanno e vantaggi pensati unicamente per i membri iscritti.
+                  Consegna assicurata in tutta Italia senza importo minimo e pacco discreto senza prezzi all&apos;interno.
                 </p>
               </td>
             </tr>
@@ -863,16 +891,16 @@ export function generatePrivilegeWelcomeEmailHtml({
           <table width="100%" border="0" cellpadding="0" cellspacing="0">
             <tr>
               <td width="36" valign="top" style="padding-top: 2px;">
-                <span style="display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; background-color: #FAF7F5; border: 1px solid #C0A09A; color: #8A5E58; font-size: 11px; font-weight: bold;">
+                <span style="display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; background-color: #FAF3F0; border: 1px solid #C8969A; color: #4A1F26; font-size: 11px; font-weight: bold;">
                   3
                 </span>
               </td>
               <td valign="top">
-                <p style="margin: 0 0 4px 0; font-family: 'Playfair Display', 'Times New Roman', Times, serif; font-size: 15px; font-weight: 600; color: #0D0D0D;">
-                  Cura del Gioiello &amp; Consigli Esclusivi
+                <p style="margin: 0 0 3px 0; font-family: 'Playfair Display', 'Times New Roman', Times, serif; font-size: 15px; font-weight: 600; color: #0D0D0D;">
+                  3 Rate Senza Interessi &amp; Reso Facile
                 </p>
                 <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #666666;">
-                  Guida personalizzata alla cura dei tuoi gioielli Isabel Pepe, con panno in microfibra professionale incluso in ogni cofanetto.
+                  Puoi pagare in 3 comode rate con PayPal, Klarna o Scalapay, con 14 giorni per reso gratuito o cambio misura.
                 </p>
               </td>
             </tr>
@@ -880,11 +908,11 @@ export function generatePrivilegeWelcomeEmailHtml({
         </div>
 
         <!-- Luxury CTA Button -->
-        <table align="center" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto 32px auto;">
+        <table align="center" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto 28px auto;">
           <tr>
-            <td align="center" style="border-radius: 2px; background-color: #0D0D0D;">
-              <a href="${shopUrl}" target="_blank" style="display: inline-block; padding: 18px 42px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 11px; text-transform: uppercase; letter-spacing: 0.25em; font-weight: 600; color: #FFFFFF; text-decoration: none; border-radius: 2px;">
-                ESPLORA LA COLLEZIONE &rarr;
+            <td align="center" style="border-radius: 2px; background-color: #4A1F26;">
+              <a href="${nataleUrl}" target="_blank" style="display: inline-block; padding: 17px 40px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 11px; text-transform: uppercase; letter-spacing: 0.25em; font-weight: 600; color: #FFFFFF; text-decoration: none; border-radius: 2px;">
+                SCOPRI I REGALI DI NATALE &rarr;
               </a>
             </td>
           </tr>
@@ -892,27 +920,24 @@ export function generatePrivilegeWelcomeEmailHtml({
 
         <!-- Concierge / Atelier Note -->
         <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #888888; font-style: italic;">
-          Per richieste personalizzate o consulenze gemmologiche su misura, il nostro concierge è sempre a tua completa disposizione: <a href="mailto:info@isabelpepe.com" style="color: #8A5E58; text-decoration: none;">info@isabelpepe.com</a>
+          Per informazioni scrivere a <a href="mailto:info@isabelpepe.com" style="color: #5C242D; text-decoration: none;">info@isabelpepe.com</a>
         </p>
       </td>
     </tr>
 
     <!-- Footer Section -->
     <tr>
-      <td style="padding: 28px 36px 36px 36px; background-color: #FAF8F5; border-top: 1px solid #EADFD9; text-align: center;">
-        <p style="margin: 0 0 6px 0; font-family: 'Playfair Display', 'Times New Roman', Times, Georgia, serif; font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase; color: #0D0D0D; font-weight: 600;">
+      <td style="padding: 26px 34px 32px 34px; background-color: #FAF7F4; border-top: 1px solid #E6D1CA; text-align: center;">
+        <p style="margin: 0 0 12px 0; font-family: 'Playfair Display', 'Times New Roman', Times, Georgia, serif; font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase; color: #0D0D0D; font-weight: 600;">
           Isabel Pepe
         </p>
-        <p style="margin: 0 0 14px 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; color: #8A5E58;">
-          Gioielleria Demi-Fine Italiana
-        </p>
         <p style="margin: 0 0 12px 0; font-size: 11px; line-height: 1.6; color: #888888;">
-          Ricevi questa comunicazione perché hai confermato la tua iscrizione all'Universo Isabel Pepe con consenso al trattamento dati.
+          Ricevi questa comunicazione perché hai confermato la tua iscrizione all&apos;Universo Isabel Pepe con consenso al trattamento dati.
         </p>
         <p style="margin: 0; font-size: 11px; color: #888888;">
-          <a href="${privacyUrl}" target="_blank" style="color: #8A5E58; text-decoration: underline; margin: 0 8px;">Informativa Privacy</a>
-          •
-          <a href="${unsubscribeUrl}" target="_blank" style="color: #8A5E58; text-decoration: underline; margin: 0 8px;">Gestione Consensi &amp; Disiscrizione</a>
+          <a href="${privacyUrl}" target="_blank" style="color: #5C242D; text-decoration: underline; margin: 0 8px;">Informativa Privacy</a>
+          &bull;
+          <a href="${unsubscribeUrl}" target="_blank" style="color: #5C242D; text-decoration: underline; margin: 0 8px;">Gestione Consensi &amp; Disiscrizione</a>
         </p>
       </td>
     </tr>
@@ -924,45 +949,47 @@ export function generatePrivilegeWelcomeEmailHtml({
 
 export function generatePrivilegeWelcomeEmailText({
   firstName,
-  couponCode = 'PRIVILEGE10',
+  couponCode = 'NATALE20',
 }: {
   firstName?: string;
   couponCode?: string;
 }): string {
   const displayName = firstName?.trim() || 'Cliente Esclusiva';
-  const shopUrl = `${SITE_URL}/shop`;
+  const nataleUrl = `${SITE_URL}/regali/natale`;
   const privacyUrl = `${SITE_URL}/privacy`;
   const unsubscribeUrl = `${SITE_URL}/privacy#unsubscribe`;
+  const normalizedCode = couponCode.trim().toUpperCase();
+  const discountPercent = normalizedCode === 'NATALE30' ? 30 : normalizedCode === 'NATALE20' ? 20 : 10;
 
-  return `ISABEL PEPE — GIOIELLERIA DEMI-FINE ITALIANA
-L'UNIVERSO ISABEL PEPE
+  return `ISABEL PEPE
+EDIZIONE NATALE · L'UNIVERSO ISABEL PEPE
 
 Benvenuta nell'Universo Isabel Pepe
 
 Gentile ${displayName},
-è un piacere darti il benvenuto nell'Universo Isabel Pepe.
+è un piacere accoglierti nel mondo Isabel Pepe.
 
-La tua iscrizione ti apre le porte alle nostre creazioni di gioielleria demi-fine: argento 925, placcatura oro 18K a spessore, pietre di pura luce e vantaggi dedicati.
-
---------------------------------------------------
-IL TUO DONO DI BENVENUTO ESCLUSIVO
-10% di Privilegio Riservato
-CODICE COUPON: ${couponCode}
---------------------------------------------------
-Inserisci questo codice al checkout sul tuo prossimo ordine per applicare immediatamente il 10% di sconto sul tuo primo gioiello.
-
-I VANTAGGI DI ISABEL PEPE PRIVILEGE:
-1. Creazioni & Selezioni Esclusive: Scopri in anteprima le nuove creazioni, le parure e i gioielli d'alta gamma selezionati per te.
-2. Doni & Inviti Riservati: Attenzioni dedicate, regali di compleanno e vantaggi pensati unicamente per i membri iscritti.
-3. Servizio di Cura & Pulizia Gratuita: Consigli dedicati e panno lucidante professionale per mantenere intatta la purezza e lo splendore delle tue creazioni.
-
-Esplora la Collezione:
-${shopUrl}
-
-Per richieste personalizzate o consulenze gemmologiche su misura, il nostro concierge è sempre a tua completa disposizione: info@isabelpepe.com
+Per celebrare il Natale abbiamo unito il tuo benvenuto alla promozione festiva: hai subito il ${discountPercent}% di sconto sulle creazioni in Argento 925, Oro 18K a spessore e pietre di pura luce.
 
 --------------------------------------------------
-Isabel Pepe • Gioielleria Demi-Fine Italiana
+SPECIALE NATALE · PRIVILEGIO DI BENVENUTO
+-${discountPercent}% RISERVATO PER TE
+CODICE COUPON: ${normalizedCode}
+--------------------------------------------------
+Il codice ${normalizedCode} si applica automaticamente nel carrello usando questa email, oppure inserendolo prima di andare alla cassa per ottenere subito il ${discountPercent}% di sconto.
+
+COSA INCLUDE LA TUA CREAZIONE:
+1. Cofanetto Regalo Rigido Luxury: pronto da donare con certificato ufficiale e panno in microfibra inclusi.
+2. Spedizione Express 48h Gratuita: consegna assicurata in tutta Italia, senza prezzi nel pacco.
+3. 3 Rate Senza Interessi & Reso Facile: PayPal, Klarna o Scalapay, con 14 giorni per reso o cambio misura.
+
+Scopri i Regali di Natale:
+${nataleUrl}
+
+Per informazioni scrivere a info@isabelpepe.com
+
+--------------------------------------------------
+Isabel Pepe
 Informativa Privacy: ${privacyUrl}
 Disiscrizione: ${unsubscribeUrl}
 `;
@@ -979,9 +1006,13 @@ export async function sendPrivilegeWelcomeEmail(
     }
 
     const firstName = params?.firstName || (params as PrivilegeWelcomeEmailParams)?.customerName || '';
-    const couponCode = params?.couponCode || 'PRIVILEGE10';
+    const couponCode = (params?.couponCode || 'NATALE20').trim().toUpperCase();
+    const discountPercent = couponCode === 'NATALE30' ? 30 : couponCode === 'NATALE20' ? 20 : 10;
+    const isChristmas = couponCode.startsWith('NATALE');
 
-    const subject = "💎 Il tuo 10% di Benvenuto — L'Universo Isabel Pepe";
+    const subject = isChristmas
+      ? `Il tuo -${discountPercent}% di Natale è attivo — L'Universo Isabel Pepe`
+      : "Il tuo 10% di Benvenuto — L'Universo Isabel Pepe";
     const html = generatePrivilegeWelcomeEmailHtml({ firstName, couponCode });
     const text = generatePrivilegeWelcomeEmailText({ firstName, couponCode });
 
