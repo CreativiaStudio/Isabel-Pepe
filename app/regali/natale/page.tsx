@@ -81,7 +81,7 @@ const faqs = [
   {
     question: 'Cosa succede se la misura o il modello non dovesse piacere?',
     answer:
-      'Offriamo il reso gratuito e il cambio misura senza pensieri entro 14 giorni dalla consegna. La procedura è rapidissima: basta inviare un\'email a info@isabelpepe.com e il nostro concierge si occuperà del ritiro e della sostituzione.'
+      'Per gli acquisti natalizi di dicembre offriamo il reso gratuito e il cambio misura senza pensieri estesi fino al 30 Dicembre (fermo restando il minimo legale di 14 giorni dalla consegna, se successivo). La procedura è rapidissima: basta inviare un\'email a info@isabelpepe.com e il nostro concierge si occuperà del ritiro e della sostituzione.'
   },
   {
     question: 'Quali sono i tempi di consegna in Italia?',
@@ -252,7 +252,7 @@ export default async function RegaliDonnaElegantePage() {
             <RotateCcw size={22} className="text-[#C0A09A] shrink-0" />
             <div>
               <p className="text-xs font-semibold text-gray-900 uppercase tracking-wider">Reso Senza Pensieri</p>
-              <p className="text-[11px] text-gray-500 font-light">14 giorni e cambio misura</p>
+              <p className="text-[11px] text-gray-500 font-light">Fino al 30 Dicembre &amp; cambio misura</p>
             </div>
           </div>
         </div>
