@@ -10,7 +10,7 @@ const strings = {
   'cura-gioielli.desc': 'Scopri come preservare i tuoi gioielli Isabel Pepe: guida alla manutenzione della placcatura Oro 18K (1.0µm), Rodio, E-Coating e panno incluso.',
   'guida-taglie.desc': 'Trova la misura perfetta per il tuo anello Isabel Pepe. Consulta la tabella millimetrica comparativa IT/US e segui i consigli dei nostri esperti.',
   'impegno-animali.desc': 'Per ogni gioiello Isabel Pepe acquistato, doniamo una quota a rifugi e cure veterinarie per animali in difficoltà. Bellezza che protegge la vita.',
-  'spedizioni-resi.desc': 'Spedizioni express in tutta Italia con Packlink PRO e Poste Italiane. Gratuite sopra 150€. Reso facile entro 30 giorni con rimborso rapido garantito.',
+  'spedizioni-resi.desc': 'Spedizioni express gratuite 48h in tutta Italia con Poste/SDA. Diritto di reso 14 giorni, esteso al 30 Dicembre per Natale, con rimborso garantito.',
   'assistenza-clienti.desc': 'Hai bisogno di supporto? Contatta il Concierge Isabel Pepe via WhatsApp o email per informazioni su ordini, taglie, spedizioni e garanzia 24 mesi.',
   'privacy.desc': 'Informativa sul trattamento dei dati personali ai sensi del Regolamento UE 2016/679 (GDPR). Trasparenza e sicurezza per i tuoi acquisti su Isabel Pepe.',
   'cookie-policy.desc': 'Informativa sull\'utilizzo dei cookie tecnici e analitici adottati dal sito web Isabel Pepe per garantire un\'esperienza di acquisto sicura e fluida.',

@@ -326,7 +326,7 @@ export function getProductPageSchema(
             name: 'Quali sono i tempi di spedizione e la politica di reso?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Offriamo spedizione express gratuita in tutta Italia (24-48 ore lavorative) con corriere Poste Italiane / SDA e codice di tracciamento in tempo reale. Puoi usufruire del reso gratuito entro 14 giorni dalla consegna con rimborso integrale garantito.',
+              text: 'Offriamo spedizione express gratuita in tutta Italia (24-48 ore lavorative) con corriere Poste Italiane / SDA e codice di tracciamento in tempo reale. Puoi usufruire del reso gratuito entro 14 giorni dalla consegna — esteso eccezionalmente fino al 30 Dicembre per gli acquisti natalizi — con rimborso integrale garantito.',
             },
           },
           {

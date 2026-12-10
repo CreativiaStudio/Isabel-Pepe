@@ -114,7 +114,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link href="/spedizioni-resi" className="text-xs sm:text-[13px] text-[#F3EBE6] hover:text-white transition-colors duration-200 tracking-wide font-normal">
-                  Spedizioni & Resi (14gg)
+                  Spedizioni & Resi (fino al 30 Dic)
                 </Link>
               </li>
               <li>
@@ -266,7 +266,7 @@ export default function Footer() {
         {/* FOOTER BOTTOM: DATI SOCIETARI & COPYRIGHT */}
         <div className="pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center gap-4 text-xs tracking-[0.15em] text-[#E5DCD6] uppercase font-normal text-center md:text-left">
           <p>Isabel Pepe {new Date().getFullYear()} ©</p>
-          <p className="normal-case tracking-normal text-xs text-[#E5DCD6] text-center md:text-right flex items-center justify-center md:justify-end gap-1.5 font-light">
+          <p className="normal-case tracking-normal text-xs text-[#E5DCD6] text-center md:text-right flex flex-wrap items-center justify-center md:justify-end gap-1.5 font-light">
             <span>Sito web realizzato da</span>{' '}
             <a 
               href="https://creativiastudio.com" 
@@ -276,6 +276,7 @@ export default function Footer() {
             >
               Creativia Studio
             </a>
+            <span>— P.IVA 06399670659 · Salerno, Italia</span>
           </p>
         </div>
 

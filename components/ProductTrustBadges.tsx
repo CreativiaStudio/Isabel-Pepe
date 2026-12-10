@@ -114,7 +114,7 @@ export default function ProductTrustBadges({ product }: ProductTrustBadgesProps)
             Consegna<br />Express
           </span>
           <span className="text-[9px] text-gray-500 font-light leading-snug">
-            48H • Reso 14gg
+            48H • Reso fino al 30 Dic
           </span>
         </div>
 

@@ -24,7 +24,9 @@ export default function Header() {
           <span>🐾 L'Arte del Dono: Sosteniamo gli Animali</span>
         </Link>
         <span className="hidden sm:inline text-gray-300">•</span>
-        <span className="hidden sm:inline">Reso Facile 14 Giorni</span>
+        <Link href="/spedizioni-resi" className="hidden sm:inline hover:text-[#C0A09A] transition-colors">
+          Reso Esteso fino al 30 Dicembre
+        </Link>
       </div>
       
       <header className="sticky top-0 z-50 backdrop-blur-md bg-white/90 border-b border-gray-100">
@@ -308,7 +310,7 @@ export default function Header() {
                 onClick={() => setIsMobileMenuOpen(false)}
                 className="flex items-center justify-between text-xs text-gray-800 uppercase tracking-widest py-2 border-b border-gray-50"
               >
-                <span>Spedizioni & Resi 30gg</span>
+                <span>Spedizioni & Resi (fino al 30 Dic)</span>
                 <ChevronRight size={14} className="text-gray-400" />
               </Link>
 

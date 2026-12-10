@@ -1,21 +1,21 @@
 import React from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { Truck, RotateCcw, ShieldCheck, Clock, PackageCheck, MapPin, ChevronRight } from 'lucide-react';
+import { Truck, RotateCcw, ShieldCheck, Clock, PackageCheck, MapPin, ChevronRight, Gift } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: "Spedizione Express Gratuita 48h & Reso Facile 14 Giorni",
+  title: "Spedizione Express 48h & Reso Esteso al 30 Dicembre",
   description:
-    "Spedizione express gratuita in tutta Italia senza minimo d'ordine con Poste/SDA. Consegna in 48h in packaging assicurato e reso facile garantito entro 14 giorni.",
+    "Spedizione express gratuita in tutta Italia in 48h con Poste/SDA. Diritto di reso 14 giorni, esteso eccezionalmente fino al 30 Dicembre per i regali di Natale.",
   openGraph: {
     title: "Spedizione Express Gratuita & Reso Garantito | Isabel Pepe",
     description:
-      "Ricevi il tuo cofanetto di lusso in 48 ore con spedizione express sempre gratuita in tutta Italia. Acquista senza pensieri con reso facile entro 14 giorni.",
+      "Ricevi il tuo cofanetto di lusso in 48 ore con spedizione express gratuita. Per Natale, reso esteso eccezionalmente fino al 30 Dicembre (14 giorni minimi garantiti).",
   },
   twitter: {
     title: "Spedizioni Express Gratuite 48h e Resi Semplici | Isabel Pepe",
     description:
-      "Consegne rapide e tracciate con Poste Italiane/SDA. Reso facile e senza rischi entro 14 giorni.",
+      "Consegne rapide e tracciate con Poste Italiane/SDA. Reso facile 14 giorni, esteso fino al 30 Dicembre per gli acquisti natalizi.",
   },
 };
 
@@ -33,7 +33,7 @@ export default function SpedizioniResiPage() {
             Spedizioni & Resi
           </h1>
           <p className="font-sans text-gray-600 text-sm max-w-2xl mx-auto leading-relaxed font-light tracking-wide">
-            Consegne rapide in 48 ore lavorative sempre gratuite in tutta Italia ed un servizio di reso garantito entro 14 giorni per offrirti un'esperienza di acquisto in totale serenità.
+            Consegne rapide in 48 ore lavorative sempre gratuite in tutta Italia ed un servizio di reso garantito entro 14 giorni — esteso eccezionalmente fino al 30 Dicembre per i tuoi regali di Natale — per offrirti un'esperienza di acquisto in totale serenità.
           </p>
         </div>
 
@@ -102,6 +102,23 @@ export default function SpedizioniResiPage() {
             </p>
           </div>
 
+          <div className="bg-[#4A282D] text-[#FAF6F4] border border-[#C8969A]/40 p-6 sm:p-8 rounded-2xl shadow-sm mb-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            <div className="w-11 h-11 rounded-full bg-[#C8969A]/20 text-[#E7C6C8] flex items-center justify-center shrink-0">
+              <Gift size={22} />
+            </div>
+            <div className="space-y-1.5">
+              <span className="text-[10px] uppercase tracking-[0.25em] text-[#E7C6C8] font-semibold block">
+                Speciale Regali di Natale
+              </span>
+              <h3 className="font-serif text-lg sm:text-xl tracking-wide text-white">
+                Reso &amp; Cambio Misura Estesi fino al 30 Dicembre
+              </h3>
+              <p className="text-xs text-[#FAF6F4]/85 font-light leading-relaxed">
+                Acquista oggi i tuoi regali di Natale senza pensieri: per tutti gli ordini effettuati nel mese di dicembre estendiamo eccezionalmente il termine di reso e cambio misura <strong className="text-white font-semibold">fino al 30 Dicembre</strong> (restando sempre garantito il termine minimo legale di 14 giorni di calendario dalla consegna, se successivo).
+              </p>
+            </div>
+          </div>
+
           <div className="bg-white border border-gray-200 p-8 sm:p-10 rounded-2xl shadow-sm space-y-6 text-xs text-gray-600 font-light leading-relaxed mb-10">
             <p>
               Desideriamo che tu sia al 100% soddisfatto del tuo gioiello Isabel Pepe. In conformità con la normativa italiana ed europea (Codice del Consumo), hai il diritto di recedere dal contratto di acquisto e restituire il gioiello entro <strong>14 giorni di calendario</strong> a partire dal giorno di effettiva ricezione del pacco.
@@ -124,7 +141,7 @@ export default function SpedizioniResiPage() {
               </span>
               <h4 className="font-serif text-base text-gray-900 uppercase mb-2">Richiedi il Reso</h4>
               <p className="text-xs text-gray-500 font-light leading-relaxed">
-                Invia un'email entro 14 giorni a <a href="mailto:info@isabelpepe.com" className="text-[#C0A09A] underline">info@isabelpepe.com</a> indicando il numero d'ordine e il nome del gioiello che desideri restituire.
+                Invia un'email entro il 30 Dicembre (o entro 14 giorni dalla consegna, se successivo) a <a href="mailto:info@isabelpepe.com" className="text-[#C0A09A] underline">info@isabelpepe.com</a> indicando il numero d'ordine e il nome del gioiello che desideri restituire.
               </p>
             </div>
 

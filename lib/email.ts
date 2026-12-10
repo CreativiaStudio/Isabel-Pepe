@@ -900,7 +900,7 @@ export function generatePrivilegeWelcomeEmailHtml({
                   3 Rate Senza Interessi &amp; Reso Facile
                 </p>
                 <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #666666;">
-                  Puoi pagare in 3 comode rate con PayPal, Klarna o Scalapay, con 14 giorni per reso gratuito o cambio misura.
+                  Puoi pagare in 3 comode rate con PayPal, Klarna o Scalapay, con reso gratuito o cambio misura estesi fino al 30 Dicembre per Natale (minimo 14 giorni dalla consegna).
                 </p>
               </td>
             </tr>
@@ -981,7 +981,7 @@ Il codice ${normalizedCode} si applica automaticamente nel carrello usando quest
 COSA INCLUDE LA TUA CREAZIONE:
 1. Cofanetto Regalo Rigido Luxury: pronto da donare con certificato ufficiale e panno in microfibra inclusi.
 2. Spedizione Express 48h Gratuita: consegna assicurata in tutta Italia, senza prezzi nel pacco.
-3. 3 Rate Senza Interessi & Reso Facile: PayPal, Klarna o Scalapay, con 14 giorni per reso o cambio misura.
+3. 3 Rate Senza Interessi & Reso Facile: PayPal, Klarna o Scalapay, con reso o cambio misura estesi fino al 30 Dicembre per Natale (minimo 14 giorni dalla consegna).
 
 Scopri i Regali di Natale:
 ${nataleUrl}

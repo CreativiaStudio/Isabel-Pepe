@@ -68,6 +68,9 @@ export default function TerminiCondizioniPage() {
             <p>
               Ai sensi dell'art. 52 del Codice del Consumo (D.Lgs. 206/2005), il Cliente ha il diritto di recedere dal contratto di acquisto entro il termine di <strong>14 giorni di calendario</strong> dall'avvenuta consegna dei prodotti, senza alcuna penalità. I gioielli restituiti devono essere integri, mai indossati o danneggiati, e custoditi nel loro cofanetto rigido e confezione originale completa di certificato di garanzia.
             </p>
+            <p>
+              <strong>Estensione Natalizia:</strong> per gli acquisti effettuati nel mese di dicembre in vista delle festività, Isabel Pepe estende eccezionalmente la possibilità di reso e cambio misura <strong>fino al 30 Dicembre</strong> (fermo restando il termine minimo di legge di 14 giorni di calendario dalla consegna, qualora successivo).
+            </p>
           </section>
 
           <section>
