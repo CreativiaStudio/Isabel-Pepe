@@ -9,66 +9,75 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const visitorId = searchParams.get('visitorId')?.trim();
 
-    if (!visitorId) {
+    if (!visitorId || visitorId.length > 128) {
       return NextResponse.json({ identified: false });
     }
 
-    // Require either a cryptographically signed HttpOnly lead cookie matching visitorId,
-    // OR an authenticated Supabase user session before returning any PII.
     const cookieStore = await cookies();
     const signedCookie = cookieStore.get(LEAD_COOKIE_NAME)?.value;
     const verifiedLead = verifyLeadAuthToken(signedCookie);
 
-    let authenticatedEmail: string | null = null;
-    if (verifiedLead && verifiedLead.visitorId === visitorId) {
-      authenticatedEmail = verifiedLead.email;
-    } else {
-      try {
-        const supabase = await createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user?.email) {
-          authenticatedEmail = user.email.toLowerCase().trim();
-        }
-      } catch {
-        // Ignore cookie store errors outside request scope
+    // 1. Check for an authenticated Supabase Auth user first (highest trust)
+    let authUserEmail: string | null = null;
+    try {
+      const supabase = await createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.email) {
+        authUserEmail = user.email.toLowerCase().trim();
       }
+    } catch {
+      // Ignore cookie store errors outside request scope
     }
 
-    if (!authenticatedEmail) {
-      return NextResponse.json({ identified: false });
+    const isVerifiedLeadCookie = Boolean(
+      verifiedLead &&
+      verifiedLead.verified === true &&
+      verifiedLead.visitorId === visitorId
+    );
+
+    // 2. Database PII lookup is permitted ONLY for authenticated users or server-verified recovery sessions.
+    // Unverified self-reported lead cookies NEVER trigger a DB lookup by arbitrary email (prevents IDOR).
+    const trustedEmail = authUserEmail || (isVerifiedLeadCookie ? verifiedLead!.email : null);
+
+    if (trustedEmail) {
+      const { data: cart } = await supabaseAdmin
+        .from('abandoned_carts')
+        .select('email, phone')
+        .eq('email', trustedEmail)
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const { data: contact } = await supabaseAdmin
+        .from('crm_contacts')
+        .select('email, phone, first_name, last_name')
+        .eq('email', trustedEmail)
+        .maybeSingle();
+
+      const crmName = contact ? [contact.first_name, contact.last_name].filter(Boolean).join(' ') : null;
+      const email = cart?.email || contact?.email || trustedEmail;
+      const phone = cart?.phone || contact?.phone || verifiedLead?.phone || null;
+      const name = crmName || verifiedLead?.name || null;
+
+      return NextResponse.json({
+        identified: true,
+        email,
+        phone,
+        name,
+      });
     }
 
-    const { data: identity } = await supabaseAdmin
-      .from('visitor_identities')
-      .select('person_name')
-      .eq('visitor_id', visitorId)
-      .maybeSingle();
+    // 3. Self-reported lead cookie from this exact browser: return ONLY the data stored in the signed cookie itself
+    if (verifiedLead && verifiedLead.visitorId === visitorId) {
+      return NextResponse.json({
+        identified: true,
+        email: verifiedLead.email,
+        phone: verifiedLead.phone || null,
+        name: verifiedLead.name || null,
+      });
+    }
 
-    const { data: cart } = await supabaseAdmin
-      .from('abandoned_carts')
-      .select('email, phone')
-      .eq('email', authenticatedEmail)
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    const { data: contact } = await supabaseAdmin
-      .from('crm_contacts')
-      .select('email, phone, first_name, last_name')
-      .eq('email', authenticatedEmail)
-      .maybeSingle();
-
-    const crmName = contact ? [contact.first_name, contact.last_name].filter(Boolean).join(' ') : null;
-    const email = cart?.email || contact?.email || authenticatedEmail;
-    const phone = cart?.phone || contact?.phone || null;
-    const name = identity?.person_name || crmName || null;
-
-    return NextResponse.json({
-      identified: true,
-      email,
-      phone,
-      name,
-    });
+    return NextResponse.json({ identified: false });
   } catch (error) {
     console.error('Error fetching visitor identity in cart:', error);
     return NextResponse.json({ identified: false });

@@ -5,11 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/utils/supabase/client';
 import { Sparkles } from 'lucide-react';
 
-function sanitizeNextPath(raw?: string | null): string {
-  if (!raw || typeof raw !== 'string') return '/account';
+function sanitizeNextPath(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\') || /[\r\n\0]/.test(trimmed)) {
-    return '/account';
+    return null;
   }
   return trimmed;
 }
@@ -17,36 +17,50 @@ function sanitizeNextPath(raw?: string | null): string {
 function CallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = sanitizeNextPath(searchParams?.get('next'));
+  const explicitNext = sanitizeNextPath(searchParams?.get('next'));
   const supabase = createClient();
   const [statusText, setStatusText] = useState('Autenticazione in corso nel tuo Atelier...');
 
   useEffect(() => {
+    let redirected = false;
+    const redirectOnce = async () => {
+      if (redirected) return;
+      redirected = true;
+      let target = explicitNext;
+      if (!target) {
+        try {
+          const roleRes = await fetch('/api/auth/role', { cache: 'no-store' });
+          const roleData = await roleRes.json();
+          target = roleData?.isAdmin ? '/admin' : '/account';
+        } catch {
+          target = '/account';
+        }
+      }
+      router.push(target);
+      router.refresh();
+    };
+
     // 1. Ascolta i cambi di stato auth (gestisce automaticamente sia l'hash che i cookie)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (session?.user) {
         setStatusText('Accesso confermato! Reindirizzamento in corso...');
-        router.push(next);
-        router.refresh();
+        await redirectOnce();
       }
     });
 
     // 2. Controllo immediato se la sessione è già presente
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
-        router.push(next);
-        router.refresh();
+        void redirectOnce();
       }
     });
 
-    // 3. Fallback se dopo 4 secondi non è loggato
+    // 3. Fallback se dopo 3.5 secondi non è loggato
     const timeout = setTimeout(() => {
       supabase.auth.getUser().then(({ data: { user } }) => {
         if (user) {
-          router.push(next);
-          router.refresh();
+          void redirectOnce();
         } else {
-          // Se non ha sessione, rimanda al login con avviso
           router.push('/login');
         }
       });
@@ -56,7 +70,7 @@ function CallbackContent() {
       subscription.unsubscribe();
       clearTimeout(timeout);
     };
-  }, [router, next, supabase]);
+  }, [router, explicitNext, supabase]);
 
   return (
     <div className="min-h-[80vh] flex flex-col items-center justify-center bg-[#FAF8F6] px-4 text-center">

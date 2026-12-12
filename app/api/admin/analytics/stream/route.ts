@@ -31,8 +31,11 @@ export async function GET(req: Request) {
     }
 
     if (channelFilter && channelFilter !== 'all') {
-      const cleanChannel = channelFilter.toLowerCase().replace(/_/g, ' ');
-      query = query.or(`traffic_channel.ilike.%${cleanChannel}%,traffic_channel.ilike.%${channelFilter}%`);
+      const sanitizedChannel = channelFilter.replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 40);
+      if (sanitizedChannel) {
+        const cleanChannel = sanitizedChannel.toLowerCase().replace(/_/g, ' ');
+        query = query.or(`traffic_channel.ilike.%${cleanChannel}%,traffic_channel.ilike.%${sanitizedChannel}%`);
+      }
     }
 
     const { data: sessions, count: totalSessionsCount, error: sessErr } = await query

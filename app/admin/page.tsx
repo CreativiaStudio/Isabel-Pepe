@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import DashboardClientWrapper from './DashboardClientWrapper';
 import { Package } from 'lucide-react';
 import { EMAIL_TELEMETRY_EVENT_NAMES } from '@/lib/email-telemetry-shared';
-import { isAdminEmail } from '@/lib/auth-guard';
+import { isAdminUser } from '@/lib/auth-guard';
 
 export const revalidate = 0; // Evita la cache, mostra sempre i dati in tempo reale
 
@@ -12,7 +12,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   // PROTEZIONE SERVER-SIDE ATTIVA: Accesso consentito solo agli amministratori autorizzati
   const supabaseAuth = await createClient();
   const { data: { user } } = await supabaseAuth.auth.getUser();
-  if (!user || !isAdminEmail(user.email)) {
+  if (!user || !isAdminUser(user)) {
     redirect('/login?redirect=/admin');
   }
 

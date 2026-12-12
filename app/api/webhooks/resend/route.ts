@@ -122,8 +122,8 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ received: true, event: mappedEventName });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Resend webhook processing error:', err);
-    return NextResponse.json({ error: err?.message || 'Internal error' }, { status: 500 });
+    return NextResponse.json({ error: 'Errore interno webhook' }, { status: 500 });
   }
 }

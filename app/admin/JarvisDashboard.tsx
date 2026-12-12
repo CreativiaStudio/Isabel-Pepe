@@ -541,7 +541,7 @@ export default function JarvisDashboard({ stats }: JarvisProps) {
               
               <div className="flex gap-4 mt-6">
                 <button onClick={async () => {
-                  const res = await fetch(`/api/cron/daily-report?autoPilot=${autoPilot}`);
+                  const res = await fetch(`/api/cron/daily-report?autoPilot=${autoPilot}`, { method: 'POST' });
                   const data = await res.json();
                   setChatHistory(prev => [...prev, { role: 'assistant', content: `**[SYSTEM - DAILY REPORT SONNET 5]**\n${data.report}\n\nTask auto-creata. ${autoPilot ? 'Già Eseguita.' : 'In attesa di approvazione nella Dashboard.'}`, timestamp: new Date() }]);
                   fetchTips();
@@ -549,7 +549,7 @@ export default function JarvisDashboard({ stats }: JarvisProps) {
                   Simula Daily Cron (Sonnet 5)
                 </button>
                 <button onClick={async () => {
-                  const res = await fetch(`/api/cron/weekly-strategy?autoPilot=${autoPilot}`);
+                  const res = await fetch(`/api/cron/weekly-strategy?autoPilot=${autoPilot}`, { method: 'POST' });
                   const data = await res.json();
                   setChatHistory(prev => [...prev, { role: 'assistant', content: `**[SYSTEM - WEEKLY STRATEGY FABLE 5]**\n${data.report}\n\nTask auto-creata. ${autoPilot ? 'Già Eseguita.' : 'In attesa di approvazione nella Dashboard.'}`, timestamp: new Date() }]);
                   fetchTips();

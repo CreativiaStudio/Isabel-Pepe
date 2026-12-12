@@ -1,34 +1,67 @@
 import { NextResponse } from 'next/server';
-import Stripe from 'stripe';
+import { cookies } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase';
+import { createClient } from '@/utils/supabase/server';
 import { stripe } from '@/lib/stripe';
+import { LEAD_COOKIE_NAME, verifyLeadAuthToken } from '@/lib/lead-cookie';
+import { validateCouponServerSide, getOrCreateStripeCouponId } from '@/lib/coupons';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const rawItems = Array.isArray(body) ? body : body.items;
-
-    if (!rawItems || !Array.isArray(rawItems) || rawItems.length === 0) {
-      return NextResponse.json({ error: 'Cart items are required' }, { status: 400 });
-    }
-
-    // 1. Estrai e valida gli ID prodotto
-    const productIds: string[] = rawItems
-      .map((item: any) => (typeof item?.id === 'string' ? item.id.trim() : ''))
-      .filter((id: string) => id.length > 0);
-
-    if (productIds.length !== rawItems.length) {
+    const ip = getClientIp(request.headers);
+    const rl = await checkRateLimit('checkout_create', ip, 20, 60);
+    if (!rl.allowed) {
       return NextResponse.json(
-        { error: 'Tutti gli articoli nel carrello devono contenere un ID prodotto valido' },
-        { status: 400 }
+        { error: 'Troppe richieste di checkout. Riprova tra un minuto.' },
+        { status: 429 }
       );
     }
+
+    const body = await request.json();
+    const rawItems = Array.isArray(body) ? body : body?.items;
+
+    if (!rawItems || !Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 50) {
+      return NextResponse.json({ error: 'Carrello non valido o vuoto' }, { status: 400 });
+    }
+
+    // 1. Estrai e valida gli ID prodotto + aggrega quantità per ID (chiude bypass stock con ID duplicati)
+    const aggregatedQuantities = new Map<string, number>();
+    const normalizedRawItems: Array<{ id: string; quantity: number; name?: string; slug?: string }> = [];
+
+    for (const item of rawItems) {
+      const id = typeof item?.id === 'string' ? item.id.trim() : '';
+      if (!id) {
+        return NextResponse.json(
+          { error: 'Tutti gli articoli nel carrello devono contenere un ID prodotto valido' },
+          { status: 400 }
+        );
+      }
+      const quantity = Math.floor(Number(item?.quantity) || 1);
+      if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 99) {
+        return NextResponse.json(
+          { error: 'Quantità non valida nel carrello' },
+          { status: 400 }
+        );
+      }
+      aggregatedQuantities.set(id, (aggregatedQuantities.get(id) || 0) + quantity);
+      normalizedRawItems.push({
+        id,
+        quantity,
+        name: typeof item?.name === 'string' ? item.name : undefined,
+        slug: typeof item?.slug === 'string' ? item.slug : undefined,
+      });
+    }
+
+    const uniqueProductIds = Array.from(aggregatedQuantities.keys());
 
     // 2. Query autoritativa al database Supabase (bypass RLS con supabaseAdmin)
     const { data: dbProducts, error: dbError } = await supabaseAdmin
       .from('products')
       .select('id, name, price, discount_price, stock, is_active, slug, image_primary')
-      .in('id', productIds);
+      .in('id', uniqueProductIds);
 
     if (dbError) {
       console.error('Supabase products fetch error:', dbError);
@@ -50,29 +83,19 @@ export async function POST(request: Request) {
       productMap.set(prod.id, prod);
     });
 
-    // 3. Validazione esistenza, stato attivo e calcolo autoritativo del prezzo
+    // 3. Validazione esistenza, stato attivo, stock AGGREGATO e calcolo autoritativo del prezzo
     const validatedItems = [];
-    for (const item of rawItems) {
-      const dbProduct = productMap.get(item.id);
+    for (const [productId, totalQty] of aggregatedQuantities.entries()) {
+      const dbProduct = productMap.get(productId);
 
-      // Se il prodotto non esiste nel DB o non è attivo -> Rifiuta con 400
       if (!dbProduct || !dbProduct.is_active) {
         return NextResponse.json(
-          { error: `Prodotto non trovato o non più disponibile: ${item.name || item.id}` },
+          { error: 'Uno o più prodotti nel carrello non sono più disponibili.' },
           { status: 400 }
         );
       }
 
-      // Validazione rigorosa della quantità e disponibilità stock reale
-      const quantity = Math.floor(Number(item.quantity) || 1);
-      if (quantity <= 0) {
-        return NextResponse.json(
-          { error: `Quantità non valida per il prodotto: ${dbProduct.name}` },
-          { status: 400 }
-        );
-      }
-
-      if (typeof dbProduct.stock === 'number' && dbProduct.stock < quantity) {
+      if (typeof dbProduct.stock === 'number' && dbProduct.stock < totalQty) {
         return NextResponse.json(
           {
             error:
@@ -84,15 +107,12 @@ export async function POST(request: Request) {
         );
       }
 
-      // Calcolo Prezzo Autoritativo dal DB:
-      // Se discount_price > 0 usa discount_price, altrimenti price.
-      // Qualsiasi prezzo inviato dal client viene tassativamente ignorato e scartato.
-      const rawDiscount = dbProduct.discount_price !== null && dbProduct.discount_price !== undefined 
-        ? Number(dbProduct.discount_price) 
+      const rawDiscount = dbProduct.discount_price !== null && dbProduct.discount_price !== undefined
+        ? Number(dbProduct.discount_price)
         : null;
       const rawPrice = Number(dbProduct.price);
 
-      const unitPrice = (rawDiscount !== null && !isNaN(rawDiscount) && rawDiscount > 0)
+      const unitPrice = (rawDiscount !== null && !isNaN(rawDiscount) && rawDiscount > 0 && rawDiscount < rawPrice)
         ? rawDiscount
         : rawPrice;
 
@@ -105,11 +125,11 @@ export async function POST(request: Request) {
 
       validatedItems.push({
         id: dbProduct.id,
-        name: dbProduct.name, // Nome autoritativo da DB
-        price: unitPrice,     // Prezzo autoritativo da DB
-        quantity: quantity,
-        slug: dbProduct.slug || item.slug || '',
-        image: dbProduct.image_primary || item.image || '',
+        name: dbProduct.name,
+        price: unitPrice,
+        quantity: totalQty,
+        slug: dbProduct.slug || '',
+        image: dbProduct.image_primary || '',
       });
     }
 
@@ -120,7 +140,7 @@ export async function POST(request: Request) {
         product_data: {
           name: item.name,
         },
-        unit_amount: Math.round(item.price * 100), // Stripe centesimi
+        unit_amount: Math.round(item.price * 100),
       },
       quantity: item.quantity,
     }));
@@ -134,79 +154,100 @@ export async function POST(request: Request) {
     const configuredBase = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_BASE_URL || 'https://www.isabelpepe.com').replace(/\/$/, '');
     const origin = allowedOrigins.has(requestedOrigin) ? requestedOrigin : configuredBase;
 
-    const customerEmail = body.customerEmail;
-    const customerPhone = body.customerPhone || '';
-    const couponCode = body.couponCode;
-    const visitorId = body.visitorId || null;
-    const sessionId = body.sessionId || null;
-    const consentId = body.consentId || null;
-    
+    const rawEmail = typeof body?.customerEmail === 'string' ? body.customerEmail.trim().toLowerCase() : '';
+    const customerEmail = rawEmail && rawEmail.length <= 254 && EMAIL_RE.test(rawEmail) ? rawEmail : '';
+    const customerPhone = typeof body?.customerPhone === 'string' ? body.customerPhone.trim().slice(0, 32) : '';
+    const couponCode = typeof body?.couponCode === 'string' ? body.couponCode.trim().toUpperCase().slice(0, 40) : '';
+    const visitorId = typeof body?.visitorId === 'string' ? body.visitorId.trim().slice(0, 128) : null;
+    const sessionId = typeof body?.sessionId === 'string' ? body.sessionId.trim().slice(0, 128) : null;
+    const consentId = typeof body?.consentId === 'string' ? body.consentId.trim().slice(0, 128) : null;
+
     // 5. Calcolo autoritativo del totale per il database e carrelli abbandonati
     const totalAmount = Number(
       validatedItems.reduce((acc: number, item) => acc + item.price * item.quantity, 0).toFixed(2)
     );
 
-    // Controlliamo il consenso marketing
+    // Controlliamo il consenso marketing lato server
     let marketingConsent = false;
     if (consentId) {
       const { data: consentRecord } = await supabaseAdmin
         .from('cookie_consents')
         .select('marketing')
         .eq('consent_id', consentId)
-        .single();
+        .maybeSingle();
       marketingConsent = Boolean(consentRecord?.marketing);
     }
 
-    // Salviamo o aggiorniamo il carrello abbandonato con dati autoritativi
+    // Leggiamo cookie lead verificato / utente autenticato
+    const cookieStore = await cookies();
+    const leadCookie = verifyLeadAuthToken(cookieStore.get(LEAD_COOKIE_NAME)?.value);
+    let authenticatedEmail: string | null = null;
+    try {
+      const supabase = await createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.email) authenticatedEmail = user.email.toLowerCase().trim();
+    } catch {
+      // Non-fatal
+    }
+
+    // Salviamo o aggiorniamo il carrello abbandonato con dati autoritativi (preservando recovery_sent)
     let abandonedCartId = null;
     if (customerEmail) {
+      const { data: existingCart } = await supabaseAdmin
+        .from('abandoned_carts')
+        .select('id, status')
+        .eq('email', customerEmail)
+        .maybeSingle();
+
+      const nextStatus = existingCart?.status === 'recovery_sent' ? 'recovery_sent' : 'abandoned';
+
       const { data: cartData, error: cartError } = await supabaseAdmin
         .from('abandoned_carts')
         .upsert([{
-          email: customerEmail.toLowerCase().trim(),
+          email: customerEmail,
           phone: customerPhone,
           cart_items: validatedItems,
           total_amount: totalAmount,
-          status: 'abandoned',
+          status: nextStatus,
           visitor_id: visitorId,
           consent_id: consentId,
           marketing_consent: marketingConsent,
           last_active_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }], { onConflict: 'email' })
-        .select()
+        .select('id')
         .single();
-        
+
       if (!cartError && cartData) {
         abandonedCartId = cartData.id;
       }
     }
 
-    // Gestione Sconti (Coupon autoritativi da DB)
-    let discounts = undefined;
+    // Gestione Sconti (Coupon autoritativi da DB + riutilizzo idempotente Stripe Coupon)
+    let discounts: Array<{ coupon: string }> | undefined = undefined;
+    let appliedCouponCode = '';
     if (couponCode) {
-      const { data: dbCoupon } = await supabaseAdmin
-        .from('coupons')
-        .select('*')
-        .eq('code', couponCode.toUpperCase())
-        .single();
+      const couponCheck = await validateCouponServerSide({
+        code: couponCode,
+        email: customerEmail || null,
+        leadCookie,
+        authenticatedEmail,
+        orderSubtotal: totalAmount,
+      });
 
-      if (dbCoupon && dbCoupon.is_active && (!dbCoupon.expires_at || new Date(dbCoupon.expires_at) > new Date())) {
-        if (!dbCoupon.target_email || dbCoupon.target_email.toLowerCase() === customerEmail?.toLowerCase()) {
-          const stripeCoupon = await stripe.coupons.create({
-            percent_off: dbCoupon.discount_percent > 0 ? dbCoupon.discount_percent : undefined,
-            amount_off: dbCoupon.discount_amount > 0 ? Math.round(dbCoupon.discount_amount * 100) : undefined,
-            currency: dbCoupon.discount_amount > 0 ? 'eur' : undefined,
-            duration: 'once',
-            name: dbCoupon.code,
-          });
-          discounts = [{ coupon: stripeCoupon.id }];
-        }
+      if (!couponCheck.valid) {
+        return NextResponse.json(
+          { error: couponCheck.error || 'Codice sconto non valido o scaduto' },
+          { status: couponCheck.status === 404 ? 400 : couponCheck.status }
+        );
       }
+
+      const stripeCouponId = await getOrCreateStripeCouponId(couponCheck.coupon);
+      discounts = [{ coupon: stripeCouponId }];
+      appliedCouponCode = couponCheck.coupon.code;
     }
 
-    const tracking = body.tracking || {};
-    // Consenso marketing verificato esclusivamente lato server tramite tabella cookie_consents
+    const tracking = body?.tracking || {};
     const effectiveMarketingConsent = Boolean(marketingConsent);
 
     const compactCartItems = validatedItems.map((i) => ({
@@ -230,13 +271,13 @@ export async function POST(request: Request) {
       phone_number_collection: {
         enabled: true,
       },
-      discounts: discounts,
+      discounts,
       metadata: {
         abandoned_cart_id: abandonedCartId || '',
         visitor_id: visitorId || '',
         session_id: sessionId || '',
         consent_id: consentId || '',
-        applied_coupon: couponCode || '',
+        applied_coupon: appliedCouponCode,
         marketing_consent: effectiveMarketingConsent ? 'true' : 'false',
         fbp: String(tracking.fbp || '').slice(0, 200),
         fbc: String(tracking.fbc || '').slice(0, 200),
@@ -249,11 +290,11 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ sessionId: session.id, url: session.url });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Stripe checkout error:', error);
     return NextResponse.json(
-      { error: error.message || 'Internal Server Error' },
-      { status: error.statusCode || 500 }
+      { error: 'Impossibile avviare la sessione di pagamento. Riprova tra qualche istante.' },
+      { status: 500 }
     );
   }
 }

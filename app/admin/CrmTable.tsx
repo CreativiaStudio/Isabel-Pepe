@@ -521,7 +521,7 @@ export default function CrmTable({
                             <a
                               href={`https://wa.me/${c.phone.replace(/[^0-9]/g, '')}`}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="p-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white"
                               title="Contatta su WhatsApp"
                             >

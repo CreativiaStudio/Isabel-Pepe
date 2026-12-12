@@ -1,21 +1,31 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { attachLeadAuthCookie } from '@/lib/lead-cookie';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
+const TOKEN_RE = /^[A-Za-z0-9_-]{16,128}$/;
+const RECOVERY_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+
 export async function GET(req: Request) {
   try {
+    const ip = getClientIp(req.headers);
+    const rl = await checkRateLimit('cart_recover', ip, 20, 60);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Troppe richieste. Riprova tra poco.' }, { status: 429 });
+    }
+
     const { searchParams } = new URL(req.url);
     const token = searchParams.get('token')?.trim();
 
-    if (!token) {
-      return NextResponse.json({ error: 'Missing token' }, { status: 400 });
+    if (!token || !TOKEN_RE.test(token)) {
+      return NextResponse.json({ error: 'Token non valido' }, { status: 400 });
     }
 
     const { data: cart, error } = await supabaseAdmin
       .from('abandoned_carts')
-      .select('id, email, phone, cart_items, status, visitor_id')
+      .select('id, email, phone, cart_items, status, visitor_id, crm_synced_at, updated_at, created_at')
       .eq('recovery_token', token)
       .maybeSingle();
 
@@ -25,6 +35,15 @@ export async function GET(req: Request) {
 
     if (cart.status === 'recovered') {
       return NextResponse.json({ error: 'Ordine già completato per questo carrello' }, { status: 410 });
+    }
+
+    // Enforce expiry window on recovery links (14 days from email send / last update)
+    const refTimestamp = cart.crm_synced_at || cart.updated_at || cart.created_at;
+    if (refTimestamp) {
+      const refMs = new Date(refTimestamp).getTime();
+      if (!Number.isNaN(refMs) && Date.now() - refMs > RECOVERY_TTL_MS) {
+        return NextResponse.json({ error: 'Link di recupero scaduto' }, { status: 410 });
+      }
     }
 
     // Registra l'atterraggio sul sito tramite link di recupero email (non blocca mai la risposta)
@@ -42,7 +61,6 @@ export async function GET(req: Request) {
               abandoned_cart_id: cart.id,
               cart_id: cart.id,
               email: cart.email.toLowerCase().trim(),
-              recovery_token: token,
               email_type: 'abandoned_cart_7h',
               source: 'recovery_landing',
             },
@@ -68,7 +86,7 @@ export async function GET(req: Request) {
     const productIds = items.map((it: any) => it?.id).filter(Boolean);
 
     // Hydrate live stock & authoritative prices from products table
-    let hydratedItems = items;
+    let hydratedItems: any[] = [];
     if (productIds.length > 0) {
       const { data: dbProducts } = await supabaseAdmin
         .from('products')
@@ -89,8 +107,8 @@ export async function GET(req: Request) {
               id: prod.id,
               name: prod.name,
               price: unitPrice,
-              image: prod.image_primary || it.image || '',
-              quantity: Math.min(Number(it.quantity || 1), Number(prod.stock || 1)),
+              image: prod.image_primary || '',
+              quantity: Math.min(Math.max(1, Number(it.quantity || 1)), Number(prod.stock || 1)),
               stock: Number(prod.stock || 1),
             };
           })
@@ -107,11 +125,17 @@ export async function GET(req: Request) {
       couponCode: 'NATALE30',
     });
     if (cart.email) {
-      attachLeadAuthCookie(res, cart.visitor_id || cart.email, cart.email);
+      // Proof-of-possession via secret recovery_token -> issue verified lead cookie with recoveryCoupon
+      attachLeadAuthCookie(res, cart.visitor_id || cart.email, cart.email, {
+        verified: true,
+        name: customerName || null,
+        phone: cart.phone || null,
+        recoveryCoupon: 'NATALE30',
+      });
     }
     return res;
-  } catch (err: any) {
+  } catch (err) {
     console.error('Cart recover error:', err);
-    return NextResponse.json({ error: err?.message || 'Internal error' }, { status: 500 });
+    return NextResponse.json({ error: 'Errore nel recupero del carrello' }, { status: 500 });
   }
 }

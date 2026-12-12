@@ -3,6 +3,7 @@ import { createClient } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import AccountClient from './AccountClient';
 import { supabaseAdmin } from '@/lib/supabase';
+import { isAdminUser } from '@/lib/auth-guard';
 
 export const metadata: Metadata = {
   title: 'Il Mio Account | Isabel Pepe Atelier',
@@ -24,23 +25,27 @@ export default async function AccountPage() {
     redirect('/login');
   }
 
-  // 2. Recupera profilo utente
+  // 2. Recupera profilo utente (solo colonne pubbliche)
   const { data: profile } = await supabaseAdmin
     .from('profiles')
-    .select('*')
+    .select('id, first_name, last_name, phone, address, created_at')
     .eq('id', user.id)
     .maybeSingle();
 
-  // 3. Recupera gli ordini reali dell'utente (per customer_email)
-  const { data: orders } = await supabaseAdmin
-    .from('orders')
-    .select('*')
-    .eq('customer_email', user.email || '')
-    .order('created_at', { ascending: false });
+  // 3. Recupera gli ordini reali dell'utente (escludendo note interne admin e stripe_session_id)
+  const normalizedEmail = (user.email || '').trim().toLowerCase();
+  const { data: orders } = normalizedEmail
+    ? await supabaseAdmin
+        .from('orders')
+        .select('id, customer_email, customer_name, amount_total, status, shipping_address, items, created_at, tracking_code, shipped_at')
+        .ilike('customer_email', normalizedEmail)
+        .order('created_at', { ascending: false })
+    : { data: [] };
 
   return (
-    <AccountClient 
+    <AccountClient
       user={{ id: user.id, email: user.email }}
+      isAdmin={isAdminUser(user)}
       initialProfile={profile || null}
       initialOrders={orders || []}
     />

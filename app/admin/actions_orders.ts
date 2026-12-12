@@ -25,42 +25,63 @@ export async function getOrders(status?: string) {
   return data || [];
 }
 
+const ALLOWED_ORDER_STATUSES = new Set([
+  'pending',
+  'paid',
+  'processing',
+  'shipped',
+  'delivered',
+  'cancelled',
+  'refunded',
+]);
+
 // Update order status
 export async function updateOrderStatus(id: string, status: string, trackingCode?: string) {
   await requireAdminSession();
-  const updates: any = { status };
-  
-  if (status === 'shipped') {
+
+  if (!id || typeof id !== 'string' || !id.trim()) {
+    return { success: false, error: 'ID ordine non valido' };
+  }
+  const cleanStatus = typeof status === 'string' ? status.trim().toLowerCase() : '';
+  if (!ALLOWED_ORDER_STATUSES.has(cleanStatus)) {
+    return { success: false, error: 'Stato ordine non valido' };
+  }
+
+  const updates: Record<string, unknown> = { status: cleanStatus };
+
+  if (cleanStatus === 'shipped') {
     updates.shipped_at = new Date().toISOString();
   }
   if (trackingCode !== undefined) {
-    updates.tracking_code = trackingCode;
+    const cleanTracking = typeof trackingCode === 'string' ? trackingCode.trim().slice(0, 80) : '';
+    updates.tracking_code = cleanTracking || null;
   }
 
   // Fetch dell'ordine corrente se dobbiamo mandare l'email
   let currentOrder = null;
-  if (status === 'shipped') {
-    const { data } = await supabaseAdmin.from('orders').select('*').eq('id', id).single();
+  if (cleanStatus === 'shipped') {
+    const { data } = await supabaseAdmin.from('orders').select('*').eq('id', id.trim()).single();
     currentOrder = data;
   }
 
   const { error } = await supabaseAdmin
     .from('orders')
     .update(updates)
-    .eq('id', id);
+    .eq('id', id.trim());
 
   if (error) {
     console.error('Error updating order status:', error);
-    return { success: false, error: error.message };
+    return { success: false, error: 'Errore aggiornamento stato ordine' };
   }
 
   // Invia l'email di conferma se spedito
-  if (status === 'shipped' && currentOrder && (trackingCode || currentOrder.tracking_code)) {
+  const finalTracking = typeof updates.tracking_code === 'string' ? updates.tracking_code : currentOrder?.tracking_code;
+  if (cleanStatus === 'shipped' && currentOrder && finalTracking) {
     sendShippingNotificationEmail({
       customerEmail: currentOrder.customer_email,
       customerName: currentOrder.customer_name,
       orderId: currentOrder.id,
-      trackingCode: trackingCode || currentOrder.tracking_code,
+      trackingCode: finalTracking,
       courierName: 'GLS Express 24/48h',
     }).catch(err => console.error('Error sending shipping email:', err));
   }

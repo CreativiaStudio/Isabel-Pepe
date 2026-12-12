@@ -290,22 +290,27 @@ export async function GET(req: Request) {
             .limit(200)
         : Promise.resolve({ data: [] }),
       visitorIdsArr.length > 0 || consentIdsArr.length > 0
-        ? supabaseAdmin
-            .from('cookie_consents')
-            .select('*')
-            .or(
-              [
-                visitorIdsArr.length > 0
-                  ? `visitor_id.in.(${visitorIdsArr.map((v) => `"${v.replace(/"/g, '')}"`).join(',')})`
-                  : '',
-                consentIdsArr.length > 0
-                  ? `consent_id.in.(${consentIdsArr.map((c) => `"${c.replace(/"/g, '')}"`).join(',')})`
-                  : '',
-              ]
-                .filter(Boolean)
-                .join(',')
-            )
-            .order('created_at', { ascending: false })
+        ? Promise.all([
+            visitorIdsArr.length > 0
+              ? supabaseAdmin
+                  .from('cookie_consents')
+                  .select('*')
+                  .in('visitor_id', visitorIdsArr)
+                  .order('created_at', { ascending: false })
+              : Promise.resolve({ data: [] }),
+            consentIdsArr.length > 0
+              ? supabaseAdmin
+                  .from('cookie_consents')
+                  .select('*')
+                  .in('consent_id', consentIdsArr)
+                  .order('created_at', { ascending: false })
+              : Promise.resolve({ data: [] }),
+          ]).then(([byVis, byCons]) => ({
+            data: mergeById([
+              ...((byVis.data || []) as any[]),
+              ...((byCons.data || []) as any[]),
+            ]).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+          }))
         : Promise.resolve({ data: [] }),
       supabaseAdmin
         .from('products')

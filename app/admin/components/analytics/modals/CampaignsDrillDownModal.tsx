@@ -16,6 +16,7 @@ import {
   Filter
 } from 'lucide-react';
 import { TrafficChannel } from '@/types/analytics';
+import { downloadCsvFile } from '@/lib/csv';
 
 interface ChannelMetric {
   channel: TrafficChannel;
@@ -113,7 +114,7 @@ export default function CampaignsDrillDownModal({
         'Tasso di Conversione (%)',
       ];
       rows = channels.map((c) => [
-        `"${c.channel}"`,
+        c.channel,
         c.unique_visitors,
         c.sessions,
         c.page_views,
@@ -139,10 +140,10 @@ export default function CampaignsDrillDownModal({
         'Tasso di Conversione (%)',
       ];
       rows = filteredCampaigns.map((c) => [
-        `"${(c.campaign || 'N/A').replace(/"/g, '""')}"`,
-        `"${c.source || 'N/A'}"`,
-        `"${c.medium || 'N/A'}"`,
-        `"${c.content || 'N/A'}"`,
+        c.campaign || 'N/A',
+        c.source || 'N/A',
+        c.medium || 'N/A',
+        c.content || 'N/A',
         c.sessions,
         c.cart_additions,
         c.orders,
@@ -153,7 +154,7 @@ export default function CampaignsDrillDownModal({
     } else {
       headers = ['Host Referrer', 'Sessioni Generate', 'Frequenza Rimbalzo (%)', 'Ordini Conclusi'];
       rows = filteredReferrers.map((r) => [
-        `"${r.referrer_host}"`,
+        r.referrer_host,
         r.sessions,
         `${r.bounce_rate}%`,
         r.orders,
@@ -161,16 +162,7 @@ export default function CampaignsDrillDownModal({
       filename = `isabel_pepe_referrers_${new Date().toISOString().split('T')[0]}.csv`;
     }
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,\uFEFF' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsvFile(filename, headers, rows);
   };
 
   const getChannelBadge = (channel: TrafficChannel) => {

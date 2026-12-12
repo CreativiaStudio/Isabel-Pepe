@@ -77,6 +77,7 @@ export default function TopJewelsCard({ products = [], isLoading = false }: TopJ
                         <Link
                           href={`/prodotto/${p.slug}`}
                           target="_blank"
+                          rel="noopener noreferrer"
                           className="font-medium text-xs text-gray-900 hover:text-[#C0A09A] transition truncate block font-serif"
                           title={p.name}
                         >
@@ -85,6 +86,7 @@ export default function TopJewelsCard({ products = [], isLoading = false }: TopJ
                         <Link
                           href={`/prodotto/${p.slug}`}
                           target="_blank"
+                          rel="noopener noreferrer"
                           className="text-gray-300 hover:text-gray-700 opacity-0 group-hover:opacity-100 transition shrink-0"
                           title="Apri scheda prodotto"
                         >

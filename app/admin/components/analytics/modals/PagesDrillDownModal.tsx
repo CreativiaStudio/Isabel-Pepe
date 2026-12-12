@@ -17,6 +17,8 @@ import {
   FileText
 } from 'lucide-react';
 import { TopPageMetric } from '@/types/analytics';
+import { downloadCsvFile } from '@/lib/csv';
+import { isSafeRelativePath } from '@/lib/url-safety';
 import Link from 'next/link';
 
 interface PagesDrillDownModalProps {
@@ -157,9 +159,9 @@ export default function PagesDrillDownModal({
     ];
 
     const rows = filteredPages.map((p) => [
-      `"${p.path}"`,
-      `"${(p.page_title || '').replace(/"/g, '""')}"`,
-      `"${p.category || 'Generale'}"`,
+      p.path,
+      p.page_title || '',
+      p.category || 'Generale',
       p.views_count,
       p.unique_visitors,
       p.avg_time_seconds,
@@ -167,14 +169,7 @@ export default function PagesDrillDownModal({
       p.direct_entrances,
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `isabel_pepe_pagine_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsvFile(`isabel_pepe_pagine_${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
   };
 
   const formatDuration = (seconds: number) => {
@@ -422,14 +417,17 @@ export default function PagesDrillDownModal({
                               <span className="font-mono text-xs text-gray-900 font-medium truncate" title={pg.path}>
                                 {pg.path}
                               </span>
-                              <Link
-                                href={pg.path}
-                                target="_blank"
-                                className="text-gray-400 hover:text-[#8C6558] opacity-0 group-hover:opacity-100 transition shrink-0"
-                                title="Apri pagina"
-                              >
-                                <ExternalLink size={12} />
-                              </Link>
+                              {isSafeRelativePath(pg.path) && (
+                                <Link
+                                  href={pg.path}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-gray-400 hover:text-[#8C6558] opacity-0 group-hover:opacity-100 transition shrink-0"
+                                  title="Apri pagina"
+                                >
+                                  <ExternalLink size={12} />
+                                </Link>
+                              )}
                             </div>
                             {pg.page_title && (
                               <span className="text-[10px] text-gray-400 block truncate font-light" title={pg.page_title}>

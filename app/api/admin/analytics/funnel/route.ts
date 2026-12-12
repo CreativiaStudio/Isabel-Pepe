@@ -30,9 +30,11 @@ export async function GET(req: Request) {
       .eq('is_bot', false);
 
     if (channelParam && channelParam !== 'all') {
-      // Support matching either internal key (e.g. google_organic) or formatted label (e.g. Google Organic)
-      const cleanChannel = channelParam.toLowerCase().replace(/_/g, ' ');
-      sessionQuery = sessionQuery.or(`traffic_channel.ilike.%${cleanChannel}%,traffic_channel.ilike.%${channelParam}%`);
+      const sanitizedChannel = channelParam.replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 40);
+      if (sanitizedChannel) {
+        const cleanChannel = sanitizedChannel.toLowerCase().replace(/_/g, ' ');
+        sessionQuery = sessionQuery.or(`traffic_channel.ilike.%${cleanChannel}%,traffic_channel.ilike.%${sanitizedChannel}%`);
+      }
     }
 
     const { data: sessions, error: sessErr } = await sessionQuery;

@@ -277,6 +277,28 @@ export async function DELETE(req: Request) {
   }
 }
 
+const ALLOWED_PATCH_FIELDS = new Set([
+  'name',
+  'description',
+  'price',
+  'discount_price',
+  'stock',
+  'category',
+  'image_primary',
+  'image_secondary',
+  'gallery',
+  'materials',
+  'plating',
+  'gemstone',
+  'sizes',
+  'is_active',
+  'sku',
+  'carats',
+  'slug',
+  'seo_title',
+  'seo_description',
+]);
+
 // PATCH (PARTIAL UPDATE) PRODUCT FIELD
 export async function PATCH(req: Request) {
   const auth = await verifyAdminAuth(req);
@@ -284,17 +306,28 @@ export async function PATCH(req: Request) {
 
   try {
     const body = await req.json();
-    const { id, field, value, ...rest } = body;
+    const { id, field, value, ...rest } = body || {};
 
-    if (!id) {
+    if (!id || typeof id !== 'string') {
       return NextResponse.json({ error: 'ID prodotto obbligatorio' }, { status: 400 });
     }
 
     const updatePayload: Record<string, any> = {};
     if (field !== undefined) {
+      if (typeof field !== 'string' || !ALLOWED_PATCH_FIELDS.has(field)) {
+        return NextResponse.json({ error: 'Campo non modificabile' }, { status: 400 });
+      }
       updatePayload[field] = value;
     } else {
-      Object.assign(updatePayload, rest);
+      for (const [k, v] of Object.entries(rest)) {
+        if (ALLOWED_PATCH_FIELDS.has(k)) {
+          updatePayload[k] = v;
+        }
+      }
+    }
+
+    if (Object.keys(updatePayload).length === 0) {
+      return NextResponse.json({ error: 'Nessun campo valido fornito' }, { status: 400 });
     }
 
     const { data, error } = await supabaseAdmin
@@ -306,7 +339,7 @@ export async function PATCH(req: Request) {
 
     if (error) {
       console.error('PATCH product error:', error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: 'Errore aggiornamento prodotto' }, { status: 500 });
     }
 
     revalidatePath('/admin');
@@ -317,8 +350,8 @@ export async function PATCH(req: Request) {
     }
 
     return NextResponse.json({ success: true, product: data });
-  } catch (err: any) {
+  } catch (err) {
     console.error('API Products PATCH Error:', err);
-    return NextResponse.json({ error: err.message || 'Errore interno del server' }, { status: 500 });
+    return NextResponse.json({ error: 'Errore interno del server' }, { status: 500 });
   }
 }

@@ -2,8 +2,6 @@ import { NextResponse } from 'next/server';
 import { SearchConsoleData, SearchConsoleQueryRow, SearchConsolePageRow } from '@/types/analytics';
 import { verifyAdminAuth } from '@/lib/auth-guard';
 import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,22 +14,6 @@ function getGoogleCredentials() {
       client_email: envEmail,
       private_key: envKey.replace(/\\n/g, '\n'),
     };
-  }
-
-  // Fallback to Global_Tools credentials
-  const globalPath = path.resolve(process.cwd(), '../Global_Tools/google-credentials.json');
-  if (fs.existsSync(globalPath)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(globalPath, 'utf8'));
-      if (parsed.client_email && parsed.private_key) {
-        return {
-          client_email: parsed.client_email,
-          private_key: parsed.private_key,
-        };
-      }
-    } catch {
-      // ignore
-    }
   }
 
   return null;

@@ -14,6 +14,7 @@ import {
   Flag
 } from 'lucide-react';
 import { GeoMetric } from '@/types/analytics';
+import { downloadCsvFile } from '@/lib/csv';
 
 interface CountryMetric {
   country_code: string;
@@ -118,9 +119,9 @@ export default function GeoDrillDownModal({
         'Tasso di Conversione (%)',
       ];
       rows = filteredCities.map((c) => [
-        `"${c.city}"`,
-        `"${c.region || 'N/A'}"`,
-        `"${c.country}"`,
+        c.city,
+        c.region || 'N/A',
+        c.country,
         c.visitors_count,
         c.sessions_count,
         c.orders_count,
@@ -139,8 +140,8 @@ export default function GeoDrillDownModal({
         'Fatturato (€)',
       ];
       rows = filteredCountries.map((c) => [
-        `"${c.country_code}"`,
-        `"${c.country_name}"`,
+        c.country_code,
+        c.country_name,
         c.unique_visitors,
         c.sessions,
         `${c.share_percentage}%`,
@@ -150,16 +151,7 @@ export default function GeoDrillDownModal({
       filename = `isabel_pepe_geo_paesi_${new Date().toISOString().split('T')[0]}.csv`;
     }
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,\uFEFF' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsvFile(filename, headers, rows);
   };
 
   return (

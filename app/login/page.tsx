@@ -5,8 +5,6 @@ import { createClient } from '@/utils/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Mail, Lock, Sparkles, KeyRound, ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react';
 
-const ADMIN_EMAILS = ['sviluppo@creativiastudio.com', 'info@isabelpepe.com', 'mario@isabelpepe.com', 'mariopepe9@hotmail.it'];
-
 function sanitizeRedirectPath(raw?: string | null): string | null {
   if (!raw || typeof raw !== 'string') return null;
   const trimmed = raw.trim();
@@ -37,8 +35,6 @@ function LoginFormContent() {
     setLoading(true);
     setError(null);
 
-    const destination = redirectTarget || (ADMIN_EMAILS.includes(email.trim().toLowerCase()) ? '/admin' : '/account');
-
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
@@ -48,6 +44,16 @@ function LoginFormContent() {
       if (error) throw error;
 
       if (data?.session) {
+        let destination = redirectTarget;
+        if (!destination) {
+          try {
+            const roleRes = await fetch('/api/auth/role', { cache: 'no-store' });
+            const roleData = await roleRes.json();
+            destination = roleData?.isAdmin ? '/admin' : '/account';
+          } catch {
+            destination = '/account';
+          }
+        }
         router.push(destination);
         router.refresh();
       }
@@ -67,13 +73,13 @@ function LoginFormContent() {
     setError(null);
 
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.isabelpepe.com';
-    const destination = redirectTarget || (ADMIN_EMAILS.includes(email.trim().toLowerCase()) ? '/admin' : '/account');
+    const nextParam = redirectTarget ? `?next=${encodeURIComponent(redirectTarget)}` : '';
 
     try {
       const { error } = await supabase.auth.signInWithOtp({
         email: email.trim(),
         options: {
-          emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(destination)}`,
+          emailRedirectTo: `${origin}/auth/callback${nextParam}`,
         },
       });
 

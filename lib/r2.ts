@@ -2,6 +2,30 @@ import { S3Client, PutObjectCommand, CopyObjectCommand, DeleteObjectCommand } fr
 
 const DEFAULT_R2_BUCKET_NAME = 'isabel-pepe';
 const DEFAULT_R2_PUBLIC_URL = 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev';
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20MB
+const ALLOWED_UPLOAD_FOLDERS = new Set(['products']);
+
+const ALLOWED_IMAGE_MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+  'image/gif': 'gif',
+  'image/bmp': 'bmp',
+  'image/tiff': 'tiff',
+};
+
+const ALLOWED_IMAGE_EXT_TO_MIME: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  tiff: 'image/tiff',
+};
 
 export function getR2Config() {
   const accountId = (process.env.R2_ACCOUNT_ID || '').trim();
@@ -59,61 +83,109 @@ function sanitizeKeyPart(str: string): string {
     .replace(/(^-|-$)+/g, '');
 }
 
-function detectMimeAndExt(originalName?: string, mimeType?: string): { ext: string; mime: string; isImage: boolean } {
-  let ext = '';
-  let mime = mimeType || '';
+function validateFolder(folder: string): string {
+  const cleaned = (folder || 'products').trim().replace(/^\/+|\/+$/g, '');
+  if (!cleaned || cleaned.includes('..') || cleaned.includes('\\') || cleaned.includes('/')) {
+    throw new Error('Cartella di destinazione non consentita');
+  }
+  if (!ALLOWED_UPLOAD_FOLDERS.has(cleaned)) {
+    throw new Error('Cartella di destinazione non consentita');
+  }
+  return cleaned;
+}
 
-  if (originalName && originalName.includes('.')) {
-    ext = originalName.split('.').pop()?.toLowerCase() || '';
+function assertSafeR2Key(key: string): string {
+  const cleaned = (key || '').trim();
+  if (
+    !cleaned ||
+    cleaned.startsWith('/') ||
+    cleaned.includes('..') ||
+    cleaned.includes('\\') ||
+    /[\r\n\0]/.test(cleaned)
+  ) {
+    throw new Error('Chiave R2 non valida');
+  }
+  return cleaned;
+}
+
+/**
+ * Verifies real binary magic bytes for supported raster image formats.
+ * Returns canonical { ext, mime } derived strictly from bytes — never from client headers.
+ */
+function detectImageFromMagicBytes(buf: Buffer): { ext: string; mime: string } | null {
+  if (!buf || buf.length < 12) return null;
+
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { ext: 'jpg', mime: 'image/jpeg' };
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return { ext: 'png', mime: 'image/png' };
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buf.toString('ascii', 0, 4) === 'RIFF' &&
+    buf.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return { ext: 'webp', mime: 'image/webp' };
+  }
+  // GIF: GIF87a or GIF89a
+  const gifSig = buf.toString('ascii', 0, 6);
+  if (gifSig === 'GIF87a' || gifSig === 'GIF89a') {
+    return { ext: 'gif', mime: 'image/gif' };
+  }
+  // BMP: BM
+  if (buf[0] === 0x42 && buf[1] === 0x4d) {
+    return { ext: 'bmp', mime: 'image/bmp' };
+  }
+  // TIFF: II*\0 or MM\0*
+  if (
+    (buf[0] === 0x49 && buf[1] === 0x49 && buf[2] === 0x2a && buf[3] === 0x00) ||
+    (buf[0] === 0x4d && buf[1] === 0x4d && buf[2] === 0x00 && buf[3] === 0x2a)
+  ) {
+    return { ext: 'tiff', mime: 'image/tiff' };
+  }
+  // ISO-BMFF (AVIF supported; HEIC/HEIF rejected explicitly with helpful error)
+  if (buf.toString('ascii', 4, 8) === 'ftyp') {
+    const brand = buf.toString('ascii', 8, 12).toLowerCase();
+    if (brand === 'avif' || brand === 'avis') {
+      return { ext: 'avif', mime: 'image/avif' };
+    }
   }
 
-  if (!mime && ext) {
-    const mimeMap: Record<string, string> = {
-      jpg: 'image/jpeg',
-      jpeg: 'image/jpeg',
-      png: 'image/png',
-      webp: 'image/webp',
-      avif: 'image/avif',
-      gif: 'image/gif',
-      heic: 'image/heic',
-      heif: 'image/heif',
-      bmp: 'image/bmp',
-      tiff: 'image/tiff',
-    };
-    if (mimeMap[ext]) mime = mimeMap[ext];
-  }
+  return null;
+}
 
-  if (!ext && mime) {
-    const extMap: Record<string, string> = {
-      'image/jpeg': 'jpg',
-      'image/png': 'png',
-      'image/webp': 'webp',
-      'image/avif': 'avif',
-      'image/gif': 'gif',
-      'image/heic': 'heic',
-      'image/heif': 'heif',
-      'image/bmp': 'bmp',
-      'image/tiff': 'tiff',
-    };
-    if (extMap[mime]) ext = extMap[mime];
-  }
+function validateDeclaredMetadata(originalName?: string, mimeType?: string): void {
+  const normalizedMime = (mimeType || '').split(';')[0].trim().toLowerCase();
+  const ext = originalName && originalName.includes('.')
+    ? originalName.split('.').pop()?.toLowerCase().trim() || ''
+    : '';
 
-  const normalizedMime = mime.toLowerCase();
   if (normalizedMime.includes('svg') || ext === 'svg' || normalizedMime === 'application/pdf' || ext === 'pdf') {
     throw new Error('Formato file non consentito per il caricamento su R2 (SVG/PDF disabilitati)');
   }
-
-  const isImage =
-    (normalizedMime.startsWith('image/') && !normalizedMime.includes('svg')) ||
-    /^(jpg|jpeg|png|webp|avif|gif|heic|heif|bmp|tiff)$/i.test(ext);
-  if (!isImage) {
-    throw new Error('Sono consentite esclusivamente immagini raster (JPG, PNG, WEBP, AVIF)');
+  if (normalizedMime === 'image/heic' || normalizedMime === 'image/heif' || ext === 'heic' || ext === 'heif') {
+    throw new Error('Formato HEIC/HEIF non supportato dal server: converti o carica in JPG, PNG o WebP');
   }
-  return {
-    ext: ext || 'jpg',
-    mime: normalizedMime || 'image/jpeg',
-    isImage: true,
-  };
+
+  // Both declared MIME (when present) AND declared extension (when present) must be in strict raster allowlists.
+  if (normalizedMime && normalizedMime !== 'application/octet-stream' && !ALLOWED_IMAGE_MIME_TO_EXT[normalizedMime]) {
+    throw new Error('Tipo MIME non consentito: sono ammesse esclusivamente immagini raster');
+  }
+  if (ext && !ALLOWED_IMAGE_EXT_TO_MIME[ext]) {
+    throw new Error('Estensione file non consentita: sono ammesse esclusivamente immagini raster');
+  }
 }
 
 export async function uploadToR2(
@@ -123,6 +195,7 @@ export async function uploadToR2(
   options?: UploadToR2Options
 ): Promise<string> {
   const { bucketName, publicUrl } = getR2Config();
+  const cleanFolder = validateFolder(folder);
 
   // 1. Normalize buffer and extract metadata
   let buffer: Buffer;
@@ -146,36 +219,68 @@ export async function uploadToR2(
     throw new Error('Tipo di file non supportato per uploadToR2');
   }
 
-  const { ext: originalExt, mime: initialMime, isImage } = detectMimeAndExt(originalName, originalMime);
+  if (buffer.length === 0) {
+    throw new Error('File vuoto non consentito');
+  }
+  if (buffer.length > MAX_UPLOAD_BYTES) {
+    throw new Error('La dimensione del file supera il limite massimo consentito (20MB)');
+  }
 
+  // 2. Strict metadata + binary magic-byte validation (fail-closed)
+  validateDeclaredMetadata(originalName, originalMime);
+  const detected = detectImageFromMagicBytes(buffer);
+  if (!detected) {
+    throw new Error('Contenuto file non valido: firma binaria non riconosciuta come immagine raster');
+  }
+
+  // Always derive fallback ContentType/extension strictly from verified magic bytes, never from client headers
   let finalBuffer = buffer;
-  let finalContentType = initialMime;
-  let finalExt = originalExt;
+  let finalContentType = detected.mime;
+  let finalExt = detected.ext;
 
-  // 2. Dynamic Image Optimization (Optional, with pure raw buffer fallback)
-  if (isImage) {
+  // 3. Re-encode through sharp (ESM-safe dynamic import; converts BMP via jimp first if needed)
+  let sharpMod: any = null;
+  try {
+    const imported = await import('sharp');
+    sharpMod = imported?.default || imported;
+  } catch {
+    sharpMod = null;
+  }
+
+  let processBuffer = buffer;
+  if (detected.ext === 'bmp') {
     try {
-      // Safely attempt dynamic sharp optimization if binary is available in runtime
-      const sharpMod = typeof require !== 'undefined' ? require('sharp') : null;
-      if (sharpMod) {
-        finalBuffer = await sharpMod(buffer)
-          .rotate()
-          .resize(2000, 2000, { fit: 'inside', withoutEnlargement: true })
-          .webp({ quality: 85, effort: 4 })
-          .toBuffer();
-        finalContentType = 'image/webp';
-        finalExt = 'webp';
-      }
+      const { Jimp } = await import('jimp');
+      const img = await Jimp.read(buffer);
+      processBuffer = await img.getBuffer('image/png');
+      finalBuffer = processBuffer;
+      finalContentType = 'image/png';
+      finalExt = 'png';
     } catch {
-      // In serverless environments where native binary is omitted, direct buffer is preserved cleanly
-      finalBuffer = buffer;
-      finalContentType = initialMime;
-      finalExt = originalExt;
+      throw new Error('Immagine BMP corrotta o non elaborabile in sicurezza');
     }
   }
 
-  // 3. Key Generation & Sanitization
-  const cleanFolder = folder.replace(/\.\./g, '').replace(/^\/+|\/+$/g, '').trim() || 'products';
+  if (sharpMod) {
+    try {
+      const metadata = await sharpMod(processBuffer).metadata();
+      if (!metadata?.format || metadata.format === 'svg') {
+        throw new Error('Formato immagine non valido');
+      }
+      finalBuffer = await sharpMod(processBuffer)
+        .rotate()
+        .resize(2000, 2000, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 85, effort: 4 })
+        .toBuffer();
+      finalContentType = 'image/webp';
+      finalExt = 'webp';
+    } catch {
+      // Fail closed if sharp is present and rejects a malformed/polyglot payload
+      throw new Error('Immagine corrotta o non elaborabile in sicurezza');
+    }
+  }
+
+  // 4. Key Generation & Sanitization
   let baseFileName = '';
   if (customName && customName.trim()) {
     const strippedName = customName.replace(/\.[^/.]+$/, '').trim();
@@ -186,7 +291,7 @@ export async function uploadToR2(
 
   const key = `${cleanFolder}/${baseFileName}.${finalExt}`;
 
-  // 4. Upload to Cloudflare R2
+  // 5. Upload to Cloudflare R2
   const client = getR2Client();
   const command = new PutObjectCommand({
     Bucket: bucketName,
@@ -205,20 +310,20 @@ export async function uploadToR2(
 
 export async function renameR2Object(oldKey: string, newKey: string): Promise<boolean> {
   try {
+    const safeOld = assertSafeR2Key(oldKey);
+    const safeNew = assertSafeR2Key(newKey);
     const { bucketName } = getR2Config();
     const client = getR2Client();
 
-    // 1. Copia l'oggetto
     await client.send(new CopyObjectCommand({
       Bucket: bucketName,
-      CopySource: `${bucketName}/${oldKey}`,
-      Key: newKey
+      CopySource: `${bucketName}/${encodeURIComponent(safeOld).replace(/%2F/g, '/')}`,
+      Key: safeNew
     }));
 
-    // 2. Cancella il vecchio oggetto
     await client.send(new DeleteObjectCommand({
       Bucket: bucketName,
-      Key: oldKey
+      Key: safeOld
     }));
 
     return true;
@@ -230,12 +335,13 @@ export async function renameR2Object(oldKey: string, newKey: string): Promise<bo
 
 export async function deleteR2Object(key: string): Promise<boolean> {
   try {
+    const safeKey = assertSafeR2Key(key);
     const { bucketName } = getR2Config();
     const client = getR2Client();
 
     await client.send(new DeleteObjectCommand({
       Bucket: bucketName,
-      Key: key
+      Key: safeKey
     }));
 
     return true;

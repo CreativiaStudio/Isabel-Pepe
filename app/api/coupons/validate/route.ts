@@ -1,50 +1,56 @@
 import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
+import { cookies } from 'next/headers';
+import { createClient } from '@/utils/supabase/server';
+import { LEAD_COOKIE_NAME, verifyLeadAuthToken } from '@/lib/lead-cookie';
+import { validateCouponServerSide } from '@/lib/coupons';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(req: Request) {
   try {
-    const { code, email } = await req.json();
+    const ip = getClientIp(req.headers);
+    const rl = await checkRateLimit('coupon_validate', ip, 25, 60);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Troppi tentativi. Riprova tra un minuto.' }, { status: 429 });
+    }
 
-    if (!code) {
+    const body = await req.json();
+    const { code, email } = body || {};
+
+    if (!code || typeof code !== 'string') {
       return NextResponse.json({ error: 'Codice non fornito' }, { status: 400 });
     }
 
-    // 1. Cerca il coupon
-    const { data: coupon, error } = await supabaseAdmin
-      .from('coupons')
-      .select('*')
-      .eq('code', code.toUpperCase())
-      .single();
+    const cookieStore = await cookies();
+    const leadCookie = verifyLeadAuthToken(cookieStore.get(LEAD_COOKIE_NAME)?.value);
 
-    if (error || !coupon) {
-      return NextResponse.json({ error: 'Codice inesistente o scaduto' }, { status: 404 });
+    let authenticatedEmail: string | null = null;
+    try {
+      const supabase = await createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.email) authenticatedEmail = user.email.toLowerCase().trim();
+    } catch {
+      // Non-fatal
     }
 
-    if (!coupon.is_active) {
-      return NextResponse.json({ error: 'Codice non più attivo' }, { status: 400 });
-    }
-
-    if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
-      return NextResponse.json({ error: 'Codice scaduto' }, { status: 400 });
-    }
-
-    // 2. Controllo Email Vincolante
-    if (coupon.target_email && coupon.target_email.toLowerCase() !== email?.toLowerCase()) {
-      return NextResponse.json({ 
-        error: 'Questo codice sconto è riservato a un altro account. Inserisci la mail corretta.' 
-      }, { status: 403 });
-    }
-
-    // Restituisci il valore dello sconto
-    return NextResponse.json({
-      success: true,
-      code: coupon.code,
-      discount_percent: coupon.discount_percent,
-      discount_amount: coupon.discount_amount,
+    const result = await validateCouponServerSide({
+      code,
+      email: typeof email === 'string' ? email : null,
+      leadCookie,
+      authenticatedEmail,
     });
 
-  } catch (error: any) {
+    if (!result.valid) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+
+    return NextResponse.json({
+      success: true,
+      code: result.coupon.code,
+      discount_percent: result.coupon.discount_percent,
+      discount_amount: result.coupon.discount_amount,
+    });
+  } catch (error) {
     console.error('Coupon validation error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Errore durante la verifica del codice sconto' }, { status: 500 });
   }
 }

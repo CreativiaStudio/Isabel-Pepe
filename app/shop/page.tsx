@@ -79,8 +79,11 @@ export default async function ShopPage({
   const categoryFilter = resolvedParams.category as string | undefined;
   const activeSeo = categoryFilter ? categorySeo[categoryFilter] : null;
 
-  // Query al database: mostra solo prodotti attivi (is_active = true)
-  let query = supabase.from('products').select('*').eq('is_active', true);
+  // Query al database: seleziona solo i campi pubblici dei prodotti attivi (esclude stripe_product_id/stripe_price_id)
+  let query = supabase
+    .from('products')
+    .select('id, name, description, price, discount_price, stock, category, image_primary, image_secondary, gallery, materials, plating, gemstone, sizes, is_active, sku, carats, slug, seo_title, seo_description, created_at')
+    .eq('is_active', true);
   
   if (categoryFilter) {
     query = query.eq('category', categoryFilter);

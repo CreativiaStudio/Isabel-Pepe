@@ -18,6 +18,10 @@ export default function ResetPasswordPage() {
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (password.length < 12) {
+      setError('La password deve contenere almeno 12 caratteri.');
+      return;
+    }
     if (password !== confirmPassword) {
       setError('Le due password non coincidono.');
       return;
@@ -85,14 +89,14 @@ export default function ResetPasswordPage() {
 
             <div>
               <label className="block font-sans text-[10px] uppercase tracking-[0.2em] text-gray-500 mb-1.5">
-                Nuova Password (min. 6 caratteri)
+                Nuova Password (min. 12 caratteri)
               </label>
               <div className="relative">
                 <input 
                   type="password" 
                   required 
-                  minLength={6}
-                  placeholder="••••••••"
+                  minLength={12}
+                  placeholder="••••••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full border border-gray-200 px-4 py-3 bg-white outline-none focus:border-[#C0A09A] transition-colors font-sans text-sm rounded-sm text-gray-900"
@@ -109,8 +113,8 @@ export default function ResetPasswordPage() {
                 <input 
                   type="password" 
                   required 
-                  minLength={6}
-                  placeholder="••••••••"
+                  minLength={12}
+                  placeholder="••••••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   className="w-full border border-gray-200 px-4 py-3 bg-white outline-none focus:border-[#C0A09A] transition-colors font-sans text-sm rounded-sm text-gray-900"

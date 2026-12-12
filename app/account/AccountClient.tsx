@@ -61,11 +61,12 @@ interface AccountClientProps {
     id: string;
     email?: string;
   };
+  isAdmin: boolean;
   initialProfile: Profile | null;
   initialOrders: Order[];
 }
 
-export default function AccountClient({ user, initialProfile, initialOrders }: AccountClientProps) {
+export default function AccountClient({ user, isAdmin, initialProfile, initialOrders }: AccountClientProps) {
   const [profile, setProfile] = useState<Profile | null>(initialProfile);
   const [orders] = useState<Order[]>(initialOrders);
   const [activeTab, setActiveTab] = useState<'orders' | 'profile' | 'wishlist'>('orders');
@@ -82,8 +83,6 @@ export default function AccountClient({ user, initialProfile, initialOrders }: A
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState('');
-
-  const isAdmin = ['sviluppo@creativiastudio.com', 'info@isabelpepe.com', 'mario@isabelpepe.com', 'mariopepe9@hotmail.it'].includes(user.email || '');
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();

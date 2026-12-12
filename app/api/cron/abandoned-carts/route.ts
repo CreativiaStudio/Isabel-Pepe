@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { sendAbandonedCartEmail } from '@/lib/email';
 import { sendMetaCapiEvent } from '@/lib/meta-capi';
-import { verifyAdminAuth } from '@/lib/auth-guard';
+import { verifyCronBearer, verifyCronOrAdminPost } from '@/lib/cron-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,18 +16,7 @@ function isTestEmail(email?: string | null): boolean {
   return lower.endsWith('@example.com') || lower.endsWith('@test.com') || lower.includes('fake_');
 }
 
-export async function GET(req: Request) {
-  const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
-  const cronSecret = process.env.CRON_SECRET;
-  const hasCronAuth = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
-
-  if (!hasCronAuth) {
-    const adminAuth = await verifyAdminAuth(req);
-    if (!adminAuth.authorized) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-  }
-
+async function runAbandonedCartsCron() {
   try {
     const now = Date.now();
     const nowIso = new Date(now).toISOString();
@@ -44,7 +33,7 @@ export async function GET(req: Request) {
 
     if (error) {
       console.error('Abandoned carts cron DB error:', error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: 'Errore lettura carrelli' }, { status: 500 });
     }
 
     let marked2hCount = 0;
@@ -221,8 +210,21 @@ export async function GET(req: Request) {
       recoveredByOrderCount,
       timestamp: nowIso,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Abandoned carts cron error:', err);
-    return NextResponse.json({ error: err?.message || 'Internal error' }, { status: 500 });
+    return NextResponse.json({ error: 'Errore interno cron' }, { status: 500 });
   }
+}
+
+export async function GET(req: Request) {
+  if (!verifyCronBearer(req)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  return runAbandonedCartsCron();
+}
+
+export async function POST(req: Request) {
+  const auth = await verifyCronOrAdminPost(req);
+  if (!auth.ok) return auth.response;
+  return runAbandonedCartsCron();
 }

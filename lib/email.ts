@@ -5,6 +5,7 @@ import {
   createEmailTrackingToken,
   recordEmailTelemetryEvent,
 } from '@/lib/email-telemetry';
+import { isTrustedMediaUrl } from '@/lib/url-safety';
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.isabelpepe.com').replace(/\/$/, '');
 
@@ -655,7 +656,7 @@ export async function sendShippingNotificationEmail({
           I tuoi gioielli sono in viaggio! 🚚
         </h2>
         <p style="font-size: 14px; line-height: 1.6; color: #555555; margin: 0 0 25px 0;">
-          Gentile <strong>${customerName || 'Cliente'}</strong>, il tuo ordine <strong>#${shortOrderId}</strong> è stato accuratamente confezionato nel cofanetto regalo ed affidato a <strong>${courierName}</strong>. La consegna è prevista in 24/48 ore lavorative.
+          Gentile <strong>${escHtml(customerName || 'Cliente')}</strong>, il tuo ordine <strong>#${escHtml(shortOrderId)}</strong> è stato accuratamente confezionato nel cofanetto regalo ed affidato a <strong>${escHtml(courierName)}</strong>. La consegna è prevista in 24/48 ore lavorative.
         </p>
 
         <!-- Box Tracking -->
@@ -664,12 +665,12 @@ export async function sendShippingNotificationEmail({
             Codice di Tracciamento Ufficiale
           </p>
           <p style="font-family: monospace; font-size: 18px; font-weight: bold; color: #1A1A1A; letter-spacing: 0.15em; margin: 0 0 15px 0;">
-            ${trackingCode}
+            ${escHtml(trackingCode)}
           </p>
           <table align="center" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto;">
             <tr>
               <td align="center" style="border-radius: 2px; background-color: #8A5E58;">
-                <a href="${trackingUrl}" target="_blank" style="display: inline-block; padding: 12px 28px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 600; color: #FFFFFF; text-decoration: none; border-radius: 2px;">
+                <a href="${escHtml(trackingUrl)}" target="_blank" style="display: inline-block; padding: 12px 28px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 10px; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 600; color: #FFFFFF; text-decoration: none; border-radius: 2px;">
                   Traccia la Spedizione &rarr;
                 </a>
               </td>
@@ -1604,10 +1605,11 @@ export function buildAbandonedCartEmailHtml({
       const unitOriginal = Number(item.price || 0) * qty;
       const unitFinal = unitOriginal * 0.7;
       const safeName = escHtml(item.name || 'Gioiello Isabel Pepe');
-      const imgUrl =
-        item.image && item.image.startsWith('http')
-          ? item.image
-          : 'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/03_cofanetto-luxury-packaging.jpg';
+      const rawImg = typeof item.image === 'string' && isTrustedMediaUrl(item.image) ? item.image.trim() : null;
+      const imgUrl = escHtml(
+        rawImg ||
+        'https://pub-69fc98b4654c4a76b9ce99bd374126e4.r2.dev/brand/editorial/03_cofanetto-luxury-packaging.jpg'
+      );
       return `
         <tr>
           <td style="padding: 16px 0; border-bottom: 1px solid #EFE5E0;">
@@ -1782,7 +1784,7 @@ export function buildAbandonedCartEmailHtml({
         <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-top: 22px;">
           <tr>
             <td align="center">
-              <a class="ip-cta" href="${ctaUrl}" style="display: inline-block; background-color: #4A282D; color: #FFFFFF; text-decoration: none; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; padding: 16px 30px; border-radius: 3px; border: 1px solid #C8969A;">
+              <a class="ip-cta" href="${escHtml(ctaUrl)}" style="display: inline-block; background-color: #4A282D; color: #FFFFFF; text-decoration: none; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; padding: 16px 30px; border-radius: 3px; border: 1px solid #C8969A;">
                 Completa l'Ordine con Extra -10%
               </a>
             </td>

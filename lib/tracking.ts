@@ -210,6 +210,8 @@ function postMetaCapiFromClient(payload: {
   if (typeof window === 'undefined' || !hasMarketingConsent() || !isProductionMetaHost()) return;
   const { fbp, fbc } = getMetaCookies();
   const visitorId = localStorage.getItem('isabel_visitor_id');
+  const consentId = getStoredConsent()?.consentId || localStorage.getItem('isabel_consent_id');
+  if (!consentId) return;
   fetch('/api/tracking/meta-capi', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -219,6 +221,7 @@ function postMetaCapiFromClient(payload: {
       eventId: payload.eventId,
       eventSourceUrl: payload.eventSourceUrl,
       marketingConsent: true,
+      consentId,
       userData: {
         email: payload.customerEmail || localStorage.getItem('isabel_customer_email'),
         phone: payload.customerPhone || localStorage.getItem('isabel_customer_phone'),

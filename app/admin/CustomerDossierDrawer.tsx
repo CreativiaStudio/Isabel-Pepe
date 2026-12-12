@@ -324,7 +324,7 @@ export default function CustomerDossierDrawer({
                       <a
                         href={`https://wa.me/${waDigits}`}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors"
                       >
                         <MessageSquare className="w-3.5 h-3.5" /> WhatsApp
@@ -542,7 +542,7 @@ export default function CustomerDossierDrawer({
                               <a
                                 href={`/prodotto/${prod.slug}`}
                                 target="_blank"
-                                rel="noreferrer"
+                                rel="noopener noreferrer"
                                 className="p-2 rounded-md border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 shrink-0"
                                 title="Apri scheda prodotto"
                               >

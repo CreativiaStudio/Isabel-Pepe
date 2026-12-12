@@ -17,6 +17,18 @@ export function isAdminEmail(email?: string | null): boolean {
   return ADMIN_EMAILS.some((admin) => admin.toLowerCase() === normalized);
 }
 
+/**
+ * Authoritative server-side check for administrator privileges:
+ * requires a confirmed email address AND either `app_metadata.role === 'admin'`
+ * or inclusion in the server-only ADMIN_EMAILS allowlist.
+ */
+export function isAdminUser(user?: User | null): boolean {
+  if (!user || !user.email_confirmed_at) return false;
+  const role = (user.app_metadata as Record<string, unknown> | undefined)?.role;
+  if (role === 'admin') return true;
+  return isAdminEmail(user.email);
+}
+
 export type AdminAuthSuccess = {
   authorized: true;
   user: User;
@@ -33,8 +45,8 @@ export type AdminAuthResult = AdminAuthSuccess | AdminAuthFailure;
 
 /**
  * Verifies that the incoming request has a valid Supabase session
- * belonging to an authorized administrator email.
- * 
+ * belonging to an authorized administrator.
+ *
  * Supports both:
  * 1. Bearer Token via `Authorization: Bearer <token>`
  * 2. Supabase SSR Session Cookies via `@/utils/supabase/server`
@@ -48,7 +60,7 @@ export async function verifyAdminAuth(req?: Request | NextRequest): Promise<Admi
         const token = authHeader.substring(7).trim();
         if (token) {
           const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
-          if (!error && user && isAdminEmail(user.email)) {
+          if (!error && user && isAdminUser(user)) {
             return { authorized: true, user };
           }
         }
@@ -60,11 +72,11 @@ export async function verifyAdminAuth(req?: Request | NextRequest): Promise<Admi
       const supabase = await createClient();
       const { data: { user }, error } = await supabase.auth.getUser();
 
-      if (!error && user && isAdminEmail(user.email)) {
+      if (!error && user && isAdminUser(user)) {
         return { authorized: true, user };
       }
     } catch {
-      // Ignore cookie store errors outside Next.js request scope (e.g. standalone test scripts)
+      // Ignore cookie store errors outside Next.js request scope
     }
 
     return {
@@ -75,7 +87,7 @@ export async function verifyAdminAuth(req?: Request | NextRequest): Promise<Admi
         { status: 401 }
       ),
     };
-  } catch (err: any) {
+  } catch (err) {
     console.error('verifyAdminAuth error:', err);
     return {
       authorized: false,

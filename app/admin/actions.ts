@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { stripe } from '@/lib/stripe';
 import { revalidatePath } from 'next/cache';
 import { uploadToR2, getR2Client, getR2Config } from '@/lib/r2';
+import { isTrustedMediaUrl } from '@/lib/url-safety';
 import { requireAdminSession } from '@/lib/auth-guard';
 import { ListObjectsV2Command, type _Object } from '@aws-sdk/client-s3';
 
@@ -123,6 +124,9 @@ export async function addProduct(formData: FormData) {
       const customName = `isabel-pepe-${productSlug}-slot${i+1}-${timestamp}`;
       
       if (explicitUrl) {
+        if (!isTrustedMediaUrl(explicitUrl)) {
+          return { error: `URL immagine non valido nello Slot ${i + 1}: sono consentiti solo link HTTPS autorizzati.` };
+        }
         galleryUrls[i] = explicitUrl;
       } else if (file && file.size > 0) {
         try {
@@ -284,6 +288,9 @@ export async function updateFullProduct(id: string, formData: FormData) {
       if (slotCleared[i]) {
         newGalleryUrls[i] = "";
       } else if (explicitUrl) {
+        if (!isTrustedMediaUrl(explicitUrl)) {
+          return { error: `URL immagine non valido nello Slot ${i + 1}: sono consentiti solo link HTTPS autorizzati.` };
+        }
         newGalleryUrls[i] = explicitUrl;
       } else if (file && file.size > 0) {
         try {
@@ -357,10 +364,9 @@ export async function uploadProductImageAction(
       return { success: false, error: 'La dimensione del file supera il limite massimo di 20MB.' };
     }
 
-    const safeFolder = folder
-      .replace(/\.\./g, '')
-      .replace(/^\/+|\/+$/g, '')
-      .trim() || 'products';
+    const ALLOWED_FOLDERS = new Set(['products']);
+    const rawFolder = folder.trim().replace(/^\/+|\/+$/g, '');
+    const safeFolder = ALLOWED_FOLDERS.has(rawFolder) ? rawFolder : 'products';
 
     const safeCustomName = customName
       ? customName.trim().replace(/[^a-zA-Z0-9_-]/g, '-')

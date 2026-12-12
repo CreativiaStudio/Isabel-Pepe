@@ -5,9 +5,6 @@
 
 import { AttributionData, DeviceType } from '@/types/analytics';
 
-/**
- * Standard Storage & Cookie Keys for First-Party Analytics
- */
 export const STORAGE_KEYS = {
   VISITOR_ID: 'isabel_visitor_id',
   SESSION_ID: 'isabel_session_id',
@@ -23,32 +20,34 @@ export const COOKIE_KEYS = {
   SESSION_COOKIE: 'is_sid',
 } as const;
 
-/**
- * 30-Minute Session Timeout in milliseconds
- */
-export const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes = 1,800,000 ms
+export const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+
+function generateSecureToken(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().replace(/-/g, '');
+  }
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+}
 
 /**
- * Generates a high-entropy first-party Visitor ID
+ * Generates a cryptographically strong first-party Visitor ID
  */
 export function generateVisitorId(): string {
-  const rand = Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 10);
-  const time = Date.now().toString(36);
-  return `vid_${rand}_${time}`;
+  return `vid_${generateSecureToken()}`;
 }
 
 /**
- * Generates a unique Session ID
+ * Generates a cryptographically strong Session ID
  */
 export function generateSessionId(): string {
-  const rand = Math.random().toString(36).substring(2, 10);
-  const time = Date.now().toString(36);
-  return `sid_${rand}_${time}`;
+  return `sid_${generateSecureToken()}`;
 }
 
-/**
- * Checks if a session has expired based on last active timestamp
- */
 export function isSessionExpired(lastActive: number | string | Date | null | undefined): boolean {
   if (!lastActive) return true;
 
@@ -63,9 +62,6 @@ export function isSessionExpired(lastActive: number | string | Date | null | und
   return elapsed > SESSION_TIMEOUT_MS;
 }
 
-/**
- * Computes duration in seconds between start time and end/current time
- */
 export function getSessionDuration(
   startedAt: number | string | Date,
   endedAt?: number | string | Date | null
@@ -82,9 +78,6 @@ export function getSessionDuration(
   return Math.max(0, Math.floor((end - start) / 1000));
 }
 
-/**
- * Reads a cookie value by name in browser context
- */
 export function getCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;
   const value = `; ${document.cookie}`;
@@ -95,9 +88,6 @@ export function getCookie(name: string): string | null {
   return null;
 }
 
-/**
- * Sets a first-party cookie with secure attributes
- */
 export function setCookie(name: string, value: string, maxAgeSeconds: number): void {
   if (typeof document === 'undefined') return;
   const isSecure = window.location.protocol === 'https:';
@@ -107,8 +97,20 @@ export function setCookie(name: string, value: string, maxAgeSeconds: number): v
   document.cookie = cookieString;
 }
 
+export function clearCookie(name: string): void {
+  if (typeof document === 'undefined') return;
+  const isSecure = window.location.protocol === 'https:';
+  document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax${isSecure ? '; Secure' : ''}`;
+}
+
+export function clearAnalyticsCookies(): void {
+  clearCookie(COOKIE_KEYS.VISITOR_COOKIE);
+  clearCookie(COOKIE_KEYS.SESSION_COOKIE);
+}
+
 /**
- * Gets or creates persistent Visitor ID across localStorage and 1-year first-party cookie
+ * Gets or creates persistent Visitor ID across localStorage and 1-year first-party cookie.
+ * Call ONLY when analytics/essential persistence is permitted.
  */
 export function getOrCreateVisitorId(): string {
   if (typeof window === 'undefined') {
@@ -124,9 +126,8 @@ export function getOrCreateVisitorId(): string {
     if (!vid || !vid.startsWith('vid_')) {
       vid = generateVisitorId();
       localStorage.setItem(STORAGE_KEYS.VISITOR_ID, vid);
-      setCookie(COOKIE_KEYS.VISITOR_COOKIE, vid, 365 * 24 * 60 * 60); // 1 year
+      setCookie(COOKIE_KEYS.VISITOR_COOKIE, vid, 365 * 24 * 60 * 60);
     } else {
-      // Sync cookie and storage
       localStorage.setItem(STORAGE_KEYS.VISITOR_ID, vid);
       setCookie(COOKIE_KEYS.VISITOR_COOKIE, vid, 365 * 24 * 60 * 60);
     }
@@ -137,9 +138,6 @@ export function getOrCreateVisitorId(): string {
   }
 }
 
-/**
- * Manages 30-minute rolling session lifecycle in client context
- */
 export function getOrCreateSessionId(options?: {
   forceNew?: boolean;
 }): { sessionId: string; isNewSession: boolean } {
@@ -162,12 +160,11 @@ export function getOrCreateSessionId(options?: {
       localStorage.setItem(STORAGE_KEYS.SESSION_ID, newSid);
       localStorage.setItem(STORAGE_KEYS.LAST_ACTIVE, String(now));
       localStorage.setItem(STORAGE_KEYS.SESSION_START, String(now));
-      setCookie(COOKIE_KEYS.SESSION_COOKIE, newSid, 1800); // 30 min cookie
+      setCookie(COOKIE_KEYS.SESSION_COOKIE, newSid, 1800);
 
       return { sessionId: newSid, isNewSession: true };
     }
 
-    // Refresh last active timestamp
     localStorage.setItem(STORAGE_KEYS.LAST_ACTIVE, String(now));
     setCookie(COOKIE_KEYS.SESSION_COOKIE, storedSid, 1800);
 
@@ -177,9 +174,6 @@ export function getOrCreateSessionId(options?: {
   }
 }
 
-/**
- * Heartbeat updater: updates session last active timestamp
- */
 export function updateSessionActivity(): void {
   if (typeof window === 'undefined') return;
   try {
@@ -190,9 +184,6 @@ export function updateSessionActivity(): void {
   }
 }
 
-/**
- * Stores attribution data in sessionStorage for the duration of the visitor session
- */
 export function storeSessionAttribution(attribution: AttributionData): void {
   if (typeof window === 'undefined') return;
   try {
@@ -202,9 +193,6 @@ export function storeSessionAttribution(attribution: AttributionData): void {
   }
 }
 
-/**
- * Retrieves cached attribution data for current session
- */
 export function getSessionAttribution(): AttributionData | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -216,9 +204,6 @@ export function getSessionAttribution(): AttributionData | null {
   }
 }
 
-/**
- * Determines device type from User-Agent and viewport width
- */
 export function getDeviceType(userAgent?: string | null, width?: number): DeviceType {
   const ua = (userAgent || (typeof navigator !== 'undefined' ? navigator.userAgent : '')).toLowerCase();
   const screenWidth = width !== undefined ? width : typeof window !== 'undefined' ? window.innerWidth : 1200;

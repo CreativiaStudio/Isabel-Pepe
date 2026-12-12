@@ -88,6 +88,15 @@ export const DEFAULT_PACKAGE: PacklinkPackage = {
  * che l'interfaccia React di Packlink PRO pre-compili e validi Country e Città/CAP
  * senza mostrare errori di campo obbligatorio.
  */
+const PACKLINK_REF_RE = /^[A-Z0-9_-]{4,40}$/i;
+const ISO2_RE = /^[A-Z]{2}$/i;
+
+function sanitizePacklinkReference(reference: string): string | null {
+  if (typeof reference !== 'string') return null;
+  const trimmed = reference.trim();
+  return PACKLINK_REF_RE.test(trimmed) ? trimmed : null;
+}
+
 export async function resolvePacklinkLocation(country: string, postalCode: string, city?: string): Promise<{
   postal_zone_id?: number | string;
   postal_zone_name?: string;
@@ -95,8 +104,9 @@ export async function resolvePacklinkLocation(country: string, postalCode: strin
 }> {
   if (!PACKLINK_API_KEY) return {};
   try {
-    const q = encodeURIComponent(postalCode.trim());
-    const res = await fetch(`${BASE_URL}/locations/postalcodes?platform=PRO&platform_country=${country}&postalzone=113&q=${q}`, {
+    const safeCountry = typeof country === 'string' && ISO2_RE.test(country.trim()) ? country.trim().toUpperCase() : 'IT';
+    const q = encodeURIComponent(String(postalCode || '').trim());
+    const res = await fetch(`${BASE_URL}/locations/postalcodes?platform=PRO&platform_country=${encodeURIComponent(safeCountry)}&postalzone=113&q=${q}`, {
       headers: { 'Authorization': PACKLINK_API_KEY }
     });
     if (!res.ok) return {};
@@ -221,9 +231,11 @@ export async function createPacklinkDraft(order: any): Promise<{ reference?: str
  */
 export async function getPacklinkShipmentDetails(reference: string) {
   if (!PACKLINK_API_KEY) return null;
+  const safeRef = sanitizePacklinkReference(reference);
+  if (!safeRef) return null;
 
   try {
-    const res = await fetch(`${BASE_URL}/shipments/${reference}`, {
+    const res = await fetch(`${BASE_URL}/shipments/${encodeURIComponent(safeRef)}`, {
       headers: {
         'Authorization': PACKLINK_API_KEY,
         'Content-Type': 'application/json'
@@ -243,9 +255,11 @@ export async function getPacklinkShipmentDetails(reference: string) {
  */
 export async function getPacklinkLabelUrl(reference: string): Promise<string[] | null> {
   if (!PACKLINK_API_KEY) return null;
+  const safeRef = sanitizePacklinkReference(reference);
+  if (!safeRef) return null;
 
   try {
-    const res = await fetch(`${BASE_URL}/shipments/${reference}/labels`, {
+    const res = await fetch(`${BASE_URL}/shipments/${encodeURIComponent(safeRef)}/labels`, {
       headers: {
         'Authorization': PACKLINK_API_KEY,
         'Content-Type': 'application/json'

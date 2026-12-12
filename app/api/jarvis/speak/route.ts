@@ -6,11 +6,13 @@ export async function POST(req: Request) {
   if (!auth.authorized) return auth.response;
 
   try {
-    const { text } = await req.json();
+    const body = await req.json();
+    const rawText = body?.text;
 
-    if (!text) {
+    if (typeof rawText !== 'string' || !rawText.trim()) {
       return NextResponse.json({ error: 'Text is required' }, { status: 400 });
     }
+    const text = rawText.trim().slice(0, 1000);
 
     const apiKey = process.env.ELEVENLABS_API_KEY;
     if (!apiKey) {

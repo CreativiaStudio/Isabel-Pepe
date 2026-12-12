@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { isAdminEmail } from '@/lib/auth-guard';
+import { isAdminUser } from '@/lib/auth-guard';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://aarojhgdvzeorhimszpk.supabase.co';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'REDACTED_ROTATED_SECRET';
@@ -37,7 +37,7 @@ export async function proxy(request: NextRequest) {
     );
 
     const { data: { user } } = await supabase.auth.getUser();
-    const isAuthorized = Boolean(user && isAdminEmail(user.email));
+    const isAuthorized = Boolean(user && isAdminUser(user));
 
     // 1. Route Protection for /admin UI pages
     if (pathname.startsWith('/admin')) {
@@ -56,7 +56,7 @@ export async function proxy(request: NextRequest) {
         const token = authHeader.substring(7).trim();
         if (token) {
           const { data: { user: bearerUser }, error: bearerErr } = await supabase.auth.getUser(token);
-          hasValidBearerAdmin = Boolean(!bearerErr && bearerUser && isAdminEmail(bearerUser.email));
+          hasValidBearerAdmin = Boolean(!bearerErr && bearerUser && isAdminUser(bearerUser));
         }
       }
 
@@ -67,7 +67,7 @@ export async function proxy(request: NextRequest) {
         );
       }
     }
-  } catch (e) {
+  } catch {
     if (pathname.startsWith('/api/admin') || pathname.startsWith('/api/jarvis')) {
       return NextResponse.json(
         { error: 'Unauthorized: Authentication verification failed' },
@@ -80,10 +80,6 @@ export async function proxy(request: NextRequest) {
   }
 
   return supabaseResponse;
-}
-
-export async function middleware(request: NextRequest) {
-  return proxy(request);
 }
 
 export default proxy;

@@ -55,3 +55,8 @@ public/Video per Hero/
 .env*
 
 _media_staging/
+
+# Confidential supplier costs & DB dumps (never commit)
+scripts/invoice_data.json
+scripts/db_snapshot.json
+scripts/setup_admin_credentials.ts

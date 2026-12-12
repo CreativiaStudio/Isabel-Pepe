@@ -205,7 +205,7 @@ export default function OrdersTable({ orders, onOpenCustomerDossier }: OrdersTab
                             )}
 
                             <div className="space-y-2 text-xs text-gray-500">
-                              <p><strong>Stripe ID:</strong> <a href={`https://dashboard.stripe.com/payments/${order.stripe_session_id}`} target="_blank" className="text-[#C0A09A] hover:underline inline-flex items-center gap-1">{order.stripe_session_id} <ExternalLink className="w-3 h-3"/></a></p>
+                              <p><strong>Stripe ID:</strong> <a href={`https://dashboard.stripe.com/payments/${order.stripe_session_id}`} target="_blank" rel="noopener noreferrer" className="text-[#C0A09A] hover:underline inline-flex items-center gap-1">{order.stripe_session_id} <ExternalLink className="w-3 h-3"/></a></p>
                               {order.tracking_code && <p><strong>Tracking:</strong> {order.tracking_code}</p>}
                               {order.shipped_at && <p><strong>Data spedizione:</strong> {formatDate(order.shipped_at)}</p>}
                             </div>

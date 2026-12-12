@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { isBotUserAgent } from '@/lib/bot-filter';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+
+function canonicalRateLimitEmail(email: string): string {
+  const [local, domain] = email.toLowerCase().trim().split('@');
+  if (!local || !domain) return email.toLowerCase().trim();
+  const baseLocal = local.split('+')[0].replace(/\./g, '');
+  return `${baseLocal}@${domain}`;
+}
 
 export async function POST(req: Request) {
   try {
@@ -45,7 +52,7 @@ export async function POST(req: Request) {
     const honeypot = website_url || website_hp || confirm_hp;
     const isHoneypotFilled = Boolean(honeypot && String(honeypot).trim().length > 0);
 
-    const userAgent = req.headers.get('user-agent') || '';
+    const userAgent = (req.headers.get('user-agent') || '').slice(0, 500);
     const isKnownCrawler = Boolean(
       userAgent && /googlebot|bingbot|yandex|baiduspider|ahrefsbot|semrushbot|bytespider|gptbot|claudebot|ccbot|anthropic/i.test(userAgent)
     );
@@ -58,7 +65,17 @@ export async function POST(req: Request) {
       });
     }
 
-    // 2. GDPR Consent Validation
+    // 2. Distributed Rate Limiting (prevents Resend email bombing & +alias abuse)
+    const ipAddress = getClientIp(req.headers);
+    const ipRl = await checkRateLimit('newsletter_ip', ipAddress, 5, 600);
+    if (!ipRl.allowed) {
+      return NextResponse.json(
+        { error: 'Troppe richieste. Riprova tra qualche minuto.' },
+        { status: 429 }
+      );
+    }
+
+    // 3. GDPR Consent Validation
     const hasConsent = gdprConsent === true || consent === true || gdpr_consent === true || gdprConsent === 'true';
     if (!hasConsent) {
       return NextResponse.json(
@@ -67,8 +84,13 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Email Validation
-    if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    // 4. Email Validation
+    if (
+      !email ||
+      typeof email !== 'string' ||
+      email.trim().length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ) {
       return NextResponse.json(
         { error: 'Email non valida' },
         { status: 400 }
@@ -76,27 +98,35 @@ export async function POST(req: Request) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const source = rawSource === 'popup_vip' ? 'popup_vip' : (rawSource || 'footer');
-    const subscriberFirstName = (firstName || first_name || '').trim() || null;
-    const subscriberLastName = (lastName || last_name || '').trim() || null;
-    const subscriberPhone = (phone || '').trim() || null;
-    const finalUtmSource = utmSource || utm_source || null;
-    const finalUtmMedium = utmMedium || utm_medium || null;
-    const finalUtmCampaign = utmCampaign || utm_campaign || null;
-    const finalUtmContent = utmContent || utm_content || null;
-    const finalUtmTerm = utmTerm || utm_term || null;
-    const finalVisitorId = visitorId || visitor_id || null;
-    const finalConsentId = consentId || consent_id || null;
+    const canonicalEmail = canonicalRateLimitEmail(normalizedEmail);
+    const emailRl = await checkRateLimit('newsletter_email', canonicalEmail, 3, 3600);
+    if (!emailRl.allowed) {
+      return NextResponse.json(
+        { error: 'Hai già effettuato troppe richieste con questo indirizzo. Riprova più tardi.' },
+        { status: 429 }
+      );
+    }
 
-    // 4. Header Extraction for GDPR Audit Trail
-    const ipAddress =
-      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      req.headers.get('x-real-ip') ||
-      req.headers.get('cf-connecting-ip') ||
-      'unknown';
+    const cleanStr = (v: unknown, max: number): string | null =>
+      typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
+
+    const ALLOWED_SOURCES = new Set(['popup_vip', 'footer', 'checkout', 'cart', 'landing', 'privilege_club']);
+    const rawSourceClean = typeof rawSource === 'string' ? rawSource.trim().toLowerCase() : 'footer';
+    const source = ALLOWED_SOURCES.has(rawSourceClean) ? rawSourceClean : 'footer';
+
+    const subscriberFirstName = cleanStr(firstName || first_name, 80);
+    const subscriberLastName = cleanStr(lastName || last_name, 80);
+    const subscriberPhone = cleanStr(phone, 32);
+    const finalUtmSource = cleanStr(utmSource || utm_source, 120);
+    const finalUtmMedium = cleanStr(utmMedium || utm_medium, 120);
+    const finalUtmCampaign = cleanStr(utmCampaign || utm_campaign, 120);
+    const finalUtmContent = cleanStr(utmContent || utm_content, 120);
+    const finalUtmTerm = cleanStr(utmTerm || utm_term, 120);
+    const finalVisitorId = cleanStr(visitorId || visitor_id, 128);
+    const finalConsentId = cleanStr(consentId || consent_id, 128);
     const effectiveUserAgent = userAgent || 'unknown';
 
-    // 5. Idempotent Upsert into newsletter_subscribers (track if genuinely new / reactivated)
+    // 5. Idempotent Upsert into newsletter_subscribers
     const { data: existingSub } = await supabaseAdmin
       .from('newsletter_subscribers')
       .select('id, is_active')
@@ -110,7 +140,7 @@ export async function POST(req: Request) {
       first_name: subscriberFirstName,
       last_name: subscriberLastName,
       phone: subscriberPhone,
-      source: source,
+      source,
       is_active: true,
       consent_given_at: nowIso,
       ip_address: ipAddress,
@@ -137,11 +167,11 @@ export async function POST(req: Request) {
       );
     }
 
-    // 6. Synchronize with crm_contacts
+    // 6. Synchronize with crm_contacts (never downgrade paying customer status or overwrite existing PII)
     try {
       const { data: existingContact } = await supabaseAdmin
         .from('crm_contacts')
-        .select('tags, first_name, last_name, phone')
+        .select('id, status, tags, first_name, last_name, phone, visitor_id')
         .eq('email', normalizedEmail)
         .maybeSingle();
 
@@ -156,24 +186,37 @@ export async function POST(req: Request) {
         ])
       );
 
-      await supabaseAdmin
-        .from('crm_contacts')
-        .upsert(
-          {
-            email: normalizedEmail,
-            first_name: subscriberFirstName || existingContact?.first_name || null,
-            last_name: subscriberLastName || existingContact?.last_name || null,
-            phone: subscriberPhone || existingContact?.phone || null,
-            visitor_id: finalVisitorId,
+      if (!existingContact) {
+        await supabaseAdmin.from('crm_contacts').insert({
+          email: normalizedEmail,
+          first_name: subscriberFirstName,
+          last_name: subscriberLastName,
+          phone: subscriberPhone,
+          visitor_id: finalVisitorId,
+          consent_id: finalConsentId,
+          marketing_consent: true,
+          tags: mergedTags,
+          status: 'lead',
+          last_synced_at: nowIso,
+          updated_at: nowIso,
+        });
+      } else {
+        await supabaseAdmin
+          .from('crm_contacts')
+          .update({
+            first_name: existingContact.first_name || subscriberFirstName || null,
+            last_name: existingContact.last_name || subscriberLastName || null,
+            phone: existingContact.phone || subscriberPhone || null,
+            visitor_id: existingContact.visitor_id || finalVisitorId,
             consent_id: finalConsentId,
             marketing_consent: true,
             tags: mergedTags,
-            status: 'lead',
+            status: existingContact.status === 'customer' ? 'customer' : 'lead',
             last_synced_at: nowIso,
             updated_at: nowIso,
-          },
-          { onConflict: 'email' }
-        );
+          })
+          .eq('id', existingContact.id);
+      }
     } catch (crmErr) {
       console.error('Error syncing CRM contact:', crmErr);
     }
@@ -211,7 +254,7 @@ export async function POST(req: Request) {
       console.error('Error updating customer Club Privé tag:', custErr);
     }
 
-    // 8. Trigger Welcome Email solo per nuovi iscritti o riattivazioni (evita spam/email bombing ripetuto)
+    // 8. Trigger Welcome Email solo per nuovi iscritti o riattivazioni
     if (shouldSendWelcomeEmail) {
       try {
         const emailModule = await import('@/lib/email');
@@ -233,13 +276,13 @@ export async function POST(req: Request) {
     // 9. Return Luxury Welcome Response
     return NextResponse.json({
       success: true,
-      message: 'Benvenuta nell\'Universo Isabel Pepe',
+      message: "Benvenuta nell'Universo Isabel Pepe",
       coupon: 'NATALE20',
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Newsletter subscribe endpoint error:', error);
     return NextResponse.json(
-      { error: error?.message || 'Errore interno del server' },
+      { error: 'Errore interno del server' },
       { status: 500 }
     );
   }

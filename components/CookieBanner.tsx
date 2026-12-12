@@ -3,8 +3,12 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ShieldCheck, Settings, Check, X, ChevronDown, ChevronUp, Lock } from 'lucide-react';
+import { clearAnalyticsCookies } from '@/lib/session';
 
 export function generateId(prefix: string) {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID().replace(/-/g, '')}`;
+  }
   return prefix + '_' + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
 }
 
@@ -23,13 +27,9 @@ export default function CookieBanner() {
   });
 
   useEffect(() => {
-    // 1. Inizializza o recupera Visitor ID
-    let currentVid = localStorage.getItem('isabel_visitor_id');
-    if (!currentVid) {
-      currentVid = generateId('vid');
-      localStorage.setItem('isabel_visitor_id', currentVid);
-    }
-    setVisitorId(currentVid);
+    // 1. Inizializza in memoria il Visitor ID senza scrivere cookie/storage prima della scelta GDPR
+    const existingVid = localStorage.getItem('isabel_visitor_id');
+    setVisitorId(existingVid || generateId('vid'));
 
     // 2. Inizializza o recupera Consent ID & scelte
     const savedConsent = localStorage.getItem('isabel_pepe_cookie_consent');
@@ -40,7 +40,7 @@ export default function CookieBanner() {
         if (parsed.categories) {
           setCategories(parsed.categories);
         }
-      } catch (e) {
+      } catch {
         setShowBanner(true);
       }
     } else {
@@ -81,19 +81,18 @@ export default function CookieBanner() {
     // Salva localmente
     localStorage.setItem('isabel_pepe_cookie_consent', JSON.stringify(consentData));
     localStorage.setItem('isabel_consent_id', activeCid);
-    localStorage.setItem('isabel_visitor_id', activeVid);
+    if (finalCategories.analytics) {
+      localStorage.setItem('isabel_visitor_id', activeVid);
+    } else {
+      clearAnalyticsCookies();
+    }
 
-    // Aggiorna stato UI
+    // Aggiorna stato UI immediatamente (banner scompare subito)
     setCategories(finalCategories);
     setShowBanner(false);
     setShowModal(false);
 
-    // Emetti evento per GTM / Tracker
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('isabel_cookie_consent', { detail: consentData }));
-    }
-
-    // Invia al server (Registrazione Legale del Consenso GDPR & Sync CRM / Carrelli Abbandonati)
+    // Registra il consenso sul server PRIMA di emettere l'evento (evita race condition su Meta CAPI PageView)
     try {
       await fetch('/api/consent', {
         method: 'POST',
@@ -102,6 +101,11 @@ export default function CookieBanner() {
       });
     } catch (err) {
       console.warn('Errore salvataggio consenso server-side:', err);
+    }
+
+    // Emetti evento per GTM / Tracker / Meta CAPI
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('isabel_cookie_consent', { detail: consentData }));
     }
   };
 

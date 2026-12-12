@@ -402,6 +402,7 @@ export default function ContactForm() {
               <Link
                 href="/privacy"
                 target="_blank"
+                rel="noopener noreferrer"
                 className="text-gray-900 underline font-medium hover:text-[#C0A09A] transition-colors ml-1 mr-1"
               >
                 Informativa sulla Privacy

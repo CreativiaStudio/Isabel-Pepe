@@ -3,6 +3,7 @@
 import React from 'react';
 import { Compass, ArrowUpRight, ExternalLink } from 'lucide-react';
 import { TopPageMetric } from '@/types/analytics';
+import { isSafeRelativePath } from '@/lib/url-safety';
 import Link from 'next/link';
 
 interface TopPagesCardProps {
@@ -73,14 +74,17 @@ export default function TopPagesCard({
                         <span className="text-xs font-mono text-gray-900 font-medium truncate" title={pg.path}>
                           {pg.path}
                         </span>
-                        <Link
-                          href={pg.path}
-                          target="_blank"
-                          className="text-gray-300 hover:text-gray-700 opacity-0 group-hover:opacity-100 transition shrink-0"
-                          title="Apri pagina"
-                        >
-                          <ExternalLink size={11} />
-                        </Link>
+                        {isSafeRelativePath(pg.path) && (
+                          <Link
+                            href={pg.path}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-gray-300 hover:text-gray-700 opacity-0 group-hover:opacity-100 transition shrink-0"
+                            title="Apri pagina"
+                          >
+                            <ExternalLink size={11} />
+                          </Link>
+                        )}
                       </div>
                       {pg.page_title && (
                         <span className="text-[10px] text-gray-400 block truncate font-light">

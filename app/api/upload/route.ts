@@ -67,10 +67,18 @@ export async function POST(req: NextRequest) {
     const msg = error instanceof Error ? error.message : String(error || '');
     const errName = error instanceof Error ? error.name : '';
     const is413 = msg.toLowerCase().includes('payload') || msg.toLowerCase().includes('too large') || errName === 'PayloadTooLargeError';
-    const status = is413 ? 413 : 500;
+    const isValidation =
+      msg.includes('non consentit') ||
+      msg.includes('non supportat') ||
+      msg.includes('non valid') ||
+      msg.includes('corrotta') ||
+      msg.includes('File vuoto');
+    const status = is413 ? 413 : isValidation ? 400 : 500;
     const errorText = is413
       ? 'La dimensione del file supera il limite massimo di 20MB.'
-      : `Errore durante il caricamento su Cloudflare R2: ${msg || 'Errore interno del server'}`;
+      : isValidation
+      ? msg
+      : 'Errore interno durante il caricamento immagine.';
 
     return NextResponse.json(
       { error: errorText },

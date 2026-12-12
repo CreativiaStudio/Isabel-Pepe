@@ -2,42 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { isBotUserAgent } from '@/lib/bot-filter';
 import { sendSupportAdminNotificationEmail } from '@/lib/email';
-
-// In-memory rate limiter: max 5 requests per 10 minutes per IP
-interface RateLimitRecord {
-  count: number;
-  resetTime: number;
-}
-
-const rateLimitMap = new Map<string, RateLimitRecord>();
-const RATE_LIMIT_MAX = 5;
-const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-
-  // Prune expired entries if the map grows
-  if (rateLimitMap.size > 500) {
-    for (const [key, record] of rateLimitMap.entries()) {
-      if (now > record.resetTime) {
-        rateLimitMap.delete(key);
-      }
-    }
-  }
-
-  const record = rateLimitMap.get(ip);
-  if (!record || now > record.resetTime) {
-    rateLimitMap.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
-    return true;
-  }
-
-  if (record.count >= RATE_LIMIT_MAX) {
-    return false;
-  }
-
-  record.count += 1;
-  return true;
-}
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(req: Request) {
   try {
@@ -73,10 +38,9 @@ export async function POST(req: Request) {
     const honeypot = website_hp || website_url || confirm_hp;
     const isHoneypotFilled = Boolean(honeypot && String(honeypot).trim().length > 0);
 
-    const userAgent = req.headers.get('user-agent') || '';
+    const userAgent = (req.headers.get('user-agent') || '').slice(0, 500);
     const isBot = isBotUserAgent(userAgent);
 
-    // If bot detected or honeypot filled, silently return success so bots don't adapt
     if (isHoneypotFilled || isBot) {
       return NextResponse.json({
         success: true,
@@ -84,22 +48,17 @@ export async function POST(req: Request) {
       });
     }
 
-    // 2. IP Extraction & Rate Limiting
-    const ipAddress =
-      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      req.headers.get('x-real-ip') ||
-      req.headers.get('cf-connecting-ip') ||
-      '127.0.0.1';
-
-    const isAllowed = checkRateLimit(ipAddress);
-    if (!isAllowed) {
+    // 2. Trusted IP Extraction & Distributed Rate Limiting (max 5 requests / 10 min per IP)
+    const ipAddress = getClientIp(req.headers);
+    const rl = await checkRateLimit('contact_form', ipAddress, 5, 600);
+    if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Troppe richieste. Riprova tra qualche minuto.' },
         { status: 429 }
       );
     }
 
-    // 3. Strict Input Validation
+    // 3. Strict Input Validation + Max Length Bounds
     const rawName = name || customer_name || customerName;
     const rawEmail = email || customer_email || customerEmail;
     const hasPrivacyConsent =
@@ -110,36 +69,42 @@ export async function POST(req: Request) {
 
     if (!hasPrivacyConsent) {
       return NextResponse.json(
-        { error: 'È necessario accettare l\'informativa sulla privacy per inviare un messaggio.' },
+        { error: "È necessario accettare l'informativa sulla privacy per inviare un messaggio." },
         { status: 400 }
       );
     }
 
-    if (!rawName || typeof rawName !== 'string' || rawName.trim().length < 2) {
+    if (!rawName || typeof rawName !== 'string' || rawName.trim().length < 2 || rawName.trim().length > 120) {
       return NextResponse.json(
-        { error: 'Il nome inserito non è valido o troppo breve.' },
+        { error: 'Il nome inserito non è valido (2–120 caratteri).' },
         { status: 400 }
       );
     }
 
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    if (!rawEmail || typeof rawEmail !== 'string' || rawEmail.includes('..') || !emailRegex.test(rawEmail.trim())) {
+    if (
+      !rawEmail ||
+      typeof rawEmail !== 'string' ||
+      rawEmail.trim().length > 254 ||
+      rawEmail.includes('..') ||
+      !emailRegex.test(rawEmail.trim())
+    ) {
       return NextResponse.json(
-        { error: 'L\'indirizzo email inserito non è valido.' },
+        { error: "L'indirizzo email inserito non è valido." },
         { status: 400 }
       );
     }
 
-    if (!subject || typeof subject !== 'string' || subject.trim().length < 2) {
+    if (!subject || typeof subject !== 'string' || subject.trim().length < 2 || subject.trim().length > 200) {
       return NextResponse.json(
-        { error: 'L\'oggetto del messaggio è obbligatorio.' },
+        { error: "L'oggetto del messaggio è obbligatorio (2–200 caratteri)." },
         { status: 400 }
       );
     }
 
-    if (!message || typeof message !== 'string' || message.trim().length < 5) {
+    if (!message || typeof message !== 'string' || message.trim().length < 5 || message.trim().length > 5000) {
       return NextResponse.json(
-        { error: 'Il messaggio deve contenere almeno 5 caratteri.' },
+        { error: 'Il messaggio deve contenere tra 5 e 5000 caratteri.' },
         { status: 400 }
       );
     }
@@ -150,8 +115,21 @@ export async function POST(req: Request) {
     const cleanMessage = message.trim();
     const effectiveUserAgent = userAgent || 'unknown';
 
+    // Whitelist safe optional metadata fields only (prevents arbitrary JSONB bloat)
+    const safeMetadata: Record<string, string> = {
+      source: 'contact_form',
+      submitted_at: new Date().toISOString(),
+    };
+    if (metadata && typeof metadata === 'object') {
+      if (typeof (metadata as any).page === 'string') {
+        safeMetadata.page = (metadata as any).page.trim().slice(0, 200);
+      }
+      if (typeof (metadata as any).order_id === 'string') {
+        safeMetadata.order_id = (metadata as any).order_id.trim().slice(0, 64);
+      }
+    }
+
     // 4. Insert into Supabase support_messages table
-    const nowIso = new Date().toISOString();
     const insertPayload = {
       customer_name: cleanName,
       customer_email: cleanEmail,
@@ -160,11 +138,7 @@ export async function POST(req: Request) {
       status: 'unread',
       ip_address: ipAddress,
       user_agent: effectiveUserAgent,
-      metadata: {
-        source: 'contact_form',
-        submitted_at: nowIso,
-        ...(typeof metadata === 'object' && metadata !== null ? metadata : {}),
-      },
+      metadata: safeMetadata,
     };
 
     const { data: ticketRecord, error: dbError } = await supabaseAdmin
@@ -176,7 +150,7 @@ export async function POST(req: Request) {
     if (dbError || !ticketRecord) {
       console.error('❌ Errore inserimento messaggio di supporto in Supabase:', dbError);
       return NextResponse.json(
-        { error: 'Si è verificato un errore durante l\'invio del messaggio. Riprova più tardi.' },
+        { error: "Si è verificato un errore durante l'invio del messaggio. Riprova più tardi." },
         { status: 500 }
       );
     }
@@ -191,13 +165,12 @@ export async function POST(req: Request) {
         message: cleanMessage,
         ipAddress,
         userAgent: effectiveUserAgent,
-        createdAt: ticketRecord.created_at || nowIso,
+        createdAt: ticketRecord.created_at || safeMetadata.submitted_at,
       });
     } catch (emailError) {
-      console.warn('⚠️ Errore non bloccante durante l\'invio dell\'email di notifica admin:', emailError);
+      console.warn("⚠️ Errore non bloccante durante l'invio dell'email di notifica admin:", emailError);
     }
 
-    // 6. Return Success Response
     return NextResponse.json(
       {
         success: true,
@@ -206,10 +179,10 @@ export async function POST(req: Request) {
       },
       { status: 200 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('❌ Eccezione non gestita in /api/contact:', error);
     return NextResponse.json(
-      { error: error?.message || 'Errore interno del server' },
+      { error: 'Errore interno del server' },
       { status: 500 }
     );
   }

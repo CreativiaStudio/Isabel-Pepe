@@ -50,10 +50,5 @@ TO service_role
 USING (true)
 WITH CHECK (true);
 
--- Allow public and authenticated users to submit contact messages
+-- Contact submissions go strictly through /api/contact (service_role) to enforce rate-limiting & honeypot
 DROP POLICY IF EXISTS "Public can insert support messages" ON public.support_messages;
-CREATE POLICY "Public can insert support messages"
-ON public.support_messages
-FOR INSERT
-TO anon, authenticated
-WITH CHECK (true);

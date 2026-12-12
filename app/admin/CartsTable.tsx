@@ -483,7 +483,7 @@ export default function CartsTable({
                                 <a
                                   href={`https://wa.me/${cart.phone.replace(/[^0-9]/g, '')}?text=Ciao!%20Ti%20scrivo%20da%20Isabel%20Pepe.%20Ho%20visto%20che%20non%20hai%20completato%20il%20tuo%20ordine,%20posso%20aiutarti?`}
                                   target="_blank"
-                                  rel="noreferrer"
+                                  rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 text-[10px] uppercase tracking-wider transition-colors rounded-sm"
                                 >
                                   <MessageSquare className="w-3 h-3" /> WA

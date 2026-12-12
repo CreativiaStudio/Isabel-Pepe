@@ -6,7 +6,7 @@ import { X, Trash2, ShoppingBag, Gift } from 'lucide-react';
 import { loadStripe } from '@stripe/stripe-js';
 import { trackAnalyticsEvent, trackBeginCheckout } from '@/lib/analytics-events';
 import { getOrCreateSessionId } from '@/lib/session';
-import { getMetaCookies, hasMarketingConsent, trackEcommerceEvent } from '@/lib/tracking';
+import { getMetaCookies, hasAnalyticsConsent, hasMarketingConsent, trackEcommerceEvent } from '@/lib/tracking';
 import PackagingModal from './PackagingModal';
 
 // Assicurati che in .env.local ci sia NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
@@ -65,8 +65,10 @@ export default function CartDrawer() {
       .then((res) => res.json())
       .then((data) => {
         if (!data?.success) return;
-        const recoveryCoupon = data.couponCode || 'NATALE30';
-        sessionStorage.setItem('isabel_recovery_coupon', recoveryCoupon);
+        const recoveryCoupon = typeof data.couponCode === 'string' && data.couponCode.trim() ? data.couponCode.trim() : null;
+        if (recoveryCoupon) {
+          sessionStorage.setItem('isabel_recovery_coupon', recoveryCoupon);
+        }
         setRecoveredViaEmail(true);
         setCouponDismissed(false);
 
@@ -159,9 +161,7 @@ export default function CartDrawer() {
     }
 
     const recoveryCode =
-      recoveredViaEmail || (typeof window !== 'undefined' && sessionStorage.getItem('isabel_recovery_coupon'))
-        ? sessionStorage.getItem('isabel_recovery_coupon') || 'NATALE30'
-        : null;
+      typeof window !== 'undefined' ? sessionStorage.getItem('isabel_recovery_coupon') : null;
     const autoCode = recoveryCode || 'NATALE20';
 
     if (couponDismissed) return;
@@ -175,14 +175,36 @@ export default function CartDrawer() {
       body: JSON.stringify({ code: autoCode, email: customerEmail || undefined }),
     })
       .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
-      .then(({ ok, data }) => {
-        if (!cancelled && ok && data?.success) {
+      .then(async ({ ok, data }) => {
+        if (cancelled) return;
+        if (ok && data?.success) {
           setAppliedDiscount({
             code: data.code,
             amount: data.discount_amount,
             percent: data.discount_percent,
           });
           setPromoCode(data.code);
+          return;
+        }
+        // Clear stale/unverified recovery coupon and cleanly fall back to public NATALE20
+        if (recoveryCode && typeof window !== 'undefined') {
+          sessionStorage.removeItem('isabel_recovery_coupon');
+          if (recoveryCode.toUpperCase() !== 'NATALE20') {
+            const fbRes = await fetch('/api/coupons/validate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ code: 'NATALE20', email: customerEmail || undefined }),
+            });
+            const fbData = await fbRes.json();
+            if (!cancelled && fbRes.ok && fbData?.success) {
+              setAppliedDiscount({
+                code: fbData.code,
+                amount: fbData.discount_amount,
+                percent: fbData.discount_percent,
+              });
+              setPromoCode(fbData.code);
+            }
+          }
         }
       })
       .catch(() => {});
@@ -252,12 +274,24 @@ export default function CartDrawer() {
 
       const recoveryCode = typeof window !== 'undefined' ? sessionStorage.getItem('isabel_recovery_coupon') : null;
       const codeToApply = recoveryCode || 'NATALE20';
-      const couponRes = await fetch('/api/coupons/validate', {
+      let couponRes = await fetch('/api/coupons/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: codeToApply, email: cleanEmail }),
       });
-      const couponData = await couponRes.json();
+      let couponData = await couponRes.json();
+
+      if (!couponRes.ok && recoveryCode && typeof window !== 'undefined') {
+        sessionStorage.removeItem('isabel_recovery_coupon');
+        if (recoveryCode.toUpperCase() !== 'NATALE20') {
+          couponRes = await fetch('/api/coupons/validate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: 'NATALE20', email: cleanEmail }),
+          });
+          couponData = await couponRes.json();
+        }
+      }
 
       setIsIdentified(true);
       setIsEditingDetails(false);
@@ -338,6 +372,9 @@ export default function CartDrawer() {
     setPromoError('');
     setCouponDismissed(true);
     setShowAltPromoInput(true);
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('isabel_recovery_coupon');
+    }
   };
 
   const renderPromoAndTotals = () => (
@@ -346,7 +383,7 @@ export default function CartDrawer() {
       {appliedDiscount ? (
         <div className="bg-[#FAF3F0] border border-[#E6D1CA] px-3 py-2 rounded-sm flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-[#4A282D] font-medium">
           <div className="min-w-0 leading-tight">
-            {appliedDiscount.code === 'NATALE30' ? (
+            {recoveredViaEmail && appliedDiscount.percent >= 30 ? (
               <>
                 <div className="font-semibold">✓ Promo Recupero attiva: -30%</div>
                 <div className="text-[9px] text-[#8A5A5E] tracking-[0.1em] mt-0.5">
@@ -477,11 +514,7 @@ export default function CartDrawer() {
       if (cleanPhone) localStorage.setItem('isabel_customer_phone', cleanPhone);
     }
 
-    const sessionRecoveryCode =
-      typeof window !== 'undefined' ? sessionStorage.getItem('isabel_recovery_coupon') : null;
-    const effectiveCouponCode =
-      activeDiscount?.code ||
-      (recoveredViaEmail || sessionRecoveryCode ? sessionRecoveryCode || 'NATALE30' : undefined);
+    const effectiveCouponCode = activeDiscount?.code || undefined;
 
     const checkoutDiscountValue = activeDiscount
       ? activeDiscount.amount > 0
@@ -516,7 +549,7 @@ export default function CartDrawer() {
     try {
       const visitorId = localStorage.getItem('isabel_visitor_id');
       const consentId = localStorage.getItem('isabel_consent_id');
-      const { sessionId } = getOrCreateSessionId();
+      const sessionId = hasAnalyticsConsent() ? getOrCreateSessionId().sessionId : null;
 
       // 1. Sincronizza lo stato del carrello e del consenso sul server se l'email è presente
       if (hasValidEmail) {

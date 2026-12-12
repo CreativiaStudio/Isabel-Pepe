@@ -15,20 +15,45 @@ export interface EmailTrackingTokenPayload {
   c?: string;
   o?: string;
   v?: string;
+  exp?: number;
 }
 
-function getTelemetrySecret(): string {
-  return (
+const EMAIL_TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
+
+function getBaseTelemetrySecret(): string {
+  const secret = (
     process.env.EMAIL_TRACKING_SECRET ||
     process.env.CRON_SECRET ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    'ip-email-telemetry-v1'
-  );
+    ''
+  ).trim();
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Missing server signing secret for email telemetry');
+    }
+    return 'dev-only-email-telemetry-key';
+  }
+  return secret;
+}
+
+function getTelemetrySigningKeyV2(): Buffer {
+  return crypto
+    .createHmac('sha256', getBaseTelemetrySecret())
+    .update('isabel-pepe:email-telemetry:v2')
+    .digest();
 }
 
 function signPayloadEncoded(encoded: string): string {
   return crypto
-    .createHmac('sha256', getTelemetrySecret())
+    .createHmac('sha256', getTelemetrySigningKeyV2())
+    .update(encoded)
+    .digest('base64url')
+    .slice(0, 20);
+}
+
+function signPayloadEncodedLegacy(encoded: string): string {
+  return crypto
+    .createHmac('sha256', getBaseTelemetrySecret())
     .update(encoded)
     .digest('base64url')
     .slice(0, 20);
@@ -39,6 +64,7 @@ export function createEmailTrackingToken(payload: EmailTrackingTokenPayload): st
     tid: payload.tid,
     e: payload.e.trim().toLowerCase(),
     t: payload.t,
+    exp: payload.exp || Date.now() + EMAIL_TOKEN_TTL_MS,
     ...(payload.c ? { c: payload.c } : {}),
     ...(payload.o ? { o: payload.o } : {}),
     ...(payload.v ? { v: payload.v } : {}),
@@ -58,15 +84,21 @@ export function verifyEmailTrackingToken(token?: string | null): EmailTrackingTo
   if (!encoded || !sig) return null;
 
   try {
-    const expected = signPayloadEncoded(encoded);
     const sigBuf = Buffer.from(sig, 'utf8');
-    const expBuf = Buffer.from(expected, 'utf8');
-    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    const candidates = [signPayloadEncoded(encoded), signPayloadEncodedLegacy(encoded)];
+    const validSig = candidates.some((expected) => {
+      const expBuf = Buffer.from(expected, 'utf8');
+      return sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+    });
+    if (!validSig) {
       return null;
     }
 
     const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
     if (!parsed || typeof parsed.tid !== 'string' || typeof parsed.e !== 'string' || typeof parsed.t !== 'string') {
+      return null;
+    }
+    if (typeof parsed.exp === 'number' && parsed.exp < Date.now()) {
       return null;
     }
     return parsed as EmailTrackingTokenPayload;
@@ -93,7 +125,7 @@ export function sanitizeRedirectUrl(rawUrl?: string | null, fallbackSiteUrl = 'h
   const trimmed = rawUrl.trim();
   if (!trimmed) return fallback;
 
-  if (trimmed.startsWith('/')) {
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')) {
     return `${base}${trimmed}`;
   }
 
@@ -104,7 +136,8 @@ export function sanitizeRedirectUrl(rawUrl?: string | null, fallbackSiteUrl = 'h
       'isabelpepe.com',
       new URL(base).host,
     ]);
-    if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && allowedHosts.has(parsed.host)) {
+    const isLocalDev = process.env.NODE_ENV !== 'production' && parsed.hostname === 'localhost';
+    if ((parsed.protocol === 'https:' || (isLocalDev && parsed.protocol === 'http:')) && allowedHosts.has(parsed.host)) {
       return parsed.toString();
     }
     return fallback;

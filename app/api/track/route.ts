@@ -4,9 +4,17 @@ import { incrementDailyMetric } from '@/lib/analytics';
 import { shouldIgnoreServerTracking } from '@/lib/internal-visitors';
 import { classifyAttribution, extractReferrerHost } from '@/lib/attribution';
 import { TrackPayload } from '@/types/analytics';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { isSafeRelativePath } from '@/lib/url-safety';
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req.headers);
+    const rl = await checkRateLimit('track_pv', ip, 120, 60);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    }
+
     let payload: TrackPayload;
     try {
       payload = await req.json();
@@ -14,17 +22,25 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
     }
 
-    const { path, visitorId, sessionId, consentId, referrer, searchParams, telemetry, durationSeconds, isExit } = payload;
+    const { path: rawPath, visitorId: rawVisitorId, sessionId: rawSessionId, consentId: rawConsentId, referrer: rawReferrer, searchParams, telemetry, durationSeconds, isExit } = payload || ({} as TrackPayload);
 
-    if (!path || !visitorId) {
+    if (!rawPath || !rawVisitorId || typeof rawPath !== 'string' || typeof rawVisitorId !== 'string') {
       return NextResponse.json({ error: 'Missing required parameters: path or visitorId' }, { status: 400 });
     }
 
+    if (!isSafeRelativePath(rawPath, 2000)) {
+      return NextResponse.json({ error: 'Invalid relative path' }, { status: 400 });
+    }
+
+    const path = rawPath.trim();
+    const visitorId = rawVisitorId.trim().slice(0, 128);
+    const sessionId = typeof rawSessionId === 'string' ? rawSessionId.trim().slice(0, 128) : undefined;
+    const consentId = typeof rawConsentId === 'string' ? rawConsentId.trim().slice(0, 128) : undefined;
+    const referrer = typeof rawReferrer === 'string' ? rawReferrer.trim().slice(0, 1000) : undefined;
+
     // 1. Extract Geo, IP & User-Agent Headers
     const headers = req.headers;
-    const userAgent = headers.get('user-agent') || '';
-    const rawIp = headers.get('x-forwarded-for') || headers.get('x-real-ip') || '';
-    const ip = rawIp.split(',')[0]?.trim() || '';
+    const userAgent = (headers.get('user-agent') || '').slice(0, 500);
 
     // Geolocation Resolution
     const country =
@@ -63,7 +79,14 @@ export async function POST(req: Request) {
 
     // Extract product slug if on product detail view
     const productSlugMatch = path.match(/^\/prodotto\/([^/?#]+)/);
-    const productSlug = productSlugMatch ? decodeURIComponent(productSlugMatch[1]) : null;
+    let productSlug: string | null = null;
+    if (productSlugMatch) {
+      try {
+        productSlug = decodeURIComponent(productSlugMatch[1]).slice(0, 150);
+      } catch {
+        productSlug = productSlugMatch[1].slice(0, 150);
+      }
+    }
 
     // 4. Manage Session Lifecycle in `analytics_sessions`
     const { data: existingSession, error: sessionFetchError } = await supabaseAdmin
@@ -260,8 +283,8 @@ export async function POST(req: Request) {
       visitorId,
       channel: attribution.traffic_channel,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Tracker Ingestion Route Error:', error);
-    return NextResponse.json({ error: error.message || 'Internal error' }, { status: 500 });
+    return NextResponse.json({ error: 'Errore interno del server' }, { status: 500 });
   }
 }

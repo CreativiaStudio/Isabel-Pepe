@@ -4,7 +4,7 @@
 // =========================================================================
 
 import { getOrCreateVisitorId, getOrCreateSessionId, STORAGE_KEYS } from '@/lib/session';
-import { hasMarketingConsent } from '@/lib/tracking';
+import { hasAnalyticsConsent, hasMarketingConsent } from '@/lib/tracking';
 
 export interface AnalyticsEventParams {
   product_id?: string | null;
@@ -45,33 +45,37 @@ export async function trackAnalyticsEvent(
   }
 
   try {
-    const visitorId = getOrCreateVisitorId();
-    const { sessionId } = getOrCreateSessionId();
-    const consentId = localStorage.getItem(STORAGE_KEYS.CONSENT_ID) || null;
-    const path = window.location.pathname + window.location.search;
+    // First-party analytics event persistence strictly requires GDPR analytics consent.
+    // `purchase` is recorded authoritatively server-side by Stripe webhook/confirm, so skip client POST.
+    if (hasAnalyticsConsent() && eventName !== 'purchase') {
+      const visitorId = getOrCreateVisitorId();
+      const { sessionId } = getOrCreateSessionId();
+      const consentId = localStorage.getItem(STORAGE_KEYS.CONSENT_ID) || null;
+      const path = window.location.pathname + window.location.search;
 
-    const payload = {
-      eventName,
-      eventData: eventData || {},
-      visitorId,
-      sessionId,
-      consentId,
-      path,
-    };
+      const payload = {
+        eventName,
+        eventData: eventData || {},
+        visitorId,
+        sessionId,
+        consentId,
+        path,
+      };
 
-    // Use keepalive fetch to ensure requests complete even during quick page transitions
-    await fetch('/api/track/event', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      keepalive: true,
-    }).catch((err) => {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('Analytics event tracking error:', err);
-      }
-    });
+      // Use keepalive fetch to ensure requests complete even during quick page transitions
+      await fetch('/api/track/event', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        keepalive: true,
+      }).catch((err) => {
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('Analytics event tracking error:', err);
+        }
+      });
+    }
 
     // Dispatch to TikTok Pixel only when marketing consent is granted
     if (typeof window !== 'undefined' && (window as any).ttq && hasMarketingConsent()) {

@@ -11,6 +11,7 @@ import RingSizeSection from '@/components/RingSizeSection';
 import ProductTrustBadges from '@/components/ProductTrustBadges';
 import ProductViewTracker from '@/components/ProductViewTracker';
 import { getProductPageSchema } from '@/lib/schema';
+import { isAdminUser } from '@/lib/auth-guard';
 
 // Questa funzione genera in automatico i Meta Tag SEO per Google e Facebook
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -53,14 +54,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   }
 
   // Check auth per mostrare il tasto "Modifica Prodotto"
-  const ADMIN_EMAILS = ['sviluppo@creativiastudio.com', 'info@isabelpepe.com', 'mario@isabelpepe.com'];
   let isAdmin = false;
   try {
     const supabaseAuth = await createClient();
     const { data: { user } } = await supabaseAuth.auth.getUser();
-    isAdmin = !!user && ADMIN_EMAILS.includes(user.email || '');
-  } catch (e) {
-    // Non autenticato o eroe SSR
+    isAdmin = isAdminUser(user);
+  } catch {
+    // Non autenticato o errore SSR
   }
 
   // 2. Prepariamo la galleria immagini (ordine esatto della scheda prodotto: 1_modella, 2_sfondo, 3_panoramica)
