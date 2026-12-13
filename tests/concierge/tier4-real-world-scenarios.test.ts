@@ -218,7 +218,7 @@ export async function runTier4Tests(): Promise<TestRunner> {
       const replyHandler = await getAdminReplyRouteHandler();
       const replyRes = await replyHandler(
         createMockRequest('http://localhost:3000/api/admin/messages/reply', {
-          headers: { 'x-admin-test-auth': 'mario@isabelpepe.com' },
+          headers: { 'x-admin-test-auth': 'sviluppo@creativiastudio.com' },
           body: {
             message_id: data.ticket_id,
             reply_text: vipReply,
@@ -236,7 +236,7 @@ export async function runTier4Tests(): Promise<TestRunner> {
         .single();
 
       assertEqual(dbMsg?.status, 'replied');
-      assertEqual(dbMsg?.replied_by, 'mario@isabelpepe.com');
+      assertEqual(dbMsg?.replied_by, 'sviluppo@creativiastudio.com');
       assertIncludes(dbMsg?.admin_reply || '', 'Founder & Creative Director');
     });
   } finally {

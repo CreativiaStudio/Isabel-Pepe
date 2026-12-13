@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { parseDateRange, calculatePercentageChange } from '@/lib/analytics-query';
+import { parseDateRange, calculatePercentageChange, fetchAllRows } from '@/lib/analytics-query';
 import { KpiSummary } from '@/types/analytics';
 import { verifyAdminAuth } from '@/lib/auth-guard';
 
@@ -22,60 +22,90 @@ export async function GET(req: Request) {
     const prevStartIso = bounds.prevStartDate.toISOString();
     const prevEndIso = bounds.prevEndDate.toISOString();
 
-    // 1. Fetch Current Period Data
+    // 1. Fetch Current Period Data (paginated beyond PostgREST 1,000-row cap)
     const [
       { data: currentSessions, error: currSessionsErr },
       { data: currentPageViews, error: currPvErr },
       { data: currentOrders, error: currOrdersErr },
     ] = await Promise.all([
-      supabaseAdmin
-        .from('analytics_sessions')
-        .select('session_id, visitor_id, duration_seconds, page_views_count, is_bounce, completed_purchase, revenue, started_at, is_bot')
-        .gte('started_at', startIso)
-        .lte('started_at', endIso)
-        .eq('is_bot', false),
-      supabaseAdmin
-        .from('page_views')
-        .select('id, visitor_id, session_id, duration_seconds, created_at, is_bot')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .eq('is_bot', false),
-      supabaseAdmin
-        .from('orders')
-        .select('id, amount_total, created_at, status')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .neq('status', 'cancelled'),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('analytics_sessions')
+          .select('session_id, visitor_id, duration_seconds, page_views_count, is_bounce, completed_purchase, revenue, started_at')
+          .gte('started_at', startIso)
+          .lte('started_at', endIso)
+          .eq('is_bot', false)
+          .order('started_at', { ascending: true })
+          .order('session_id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('page_views')
+          .select('id, visitor_id, session_id, duration_seconds, created_at')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .eq('is_bot', false)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('orders')
+          .select('id, amount_total, created_at, status')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .neq('status', 'cancelled')
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
     ]);
 
     if (currSessionsErr) console.warn('Current sessions query error:', currSessionsErr.message);
     if (currPvErr) console.warn('Current page_views query error:', currPvErr.message);
     if (currOrdersErr) console.warn('Current orders query error:', currOrdersErr.message);
 
-    // 2. Fetch Previous Period Data
+    // 2. Fetch Previous Period Data (paginated beyond PostgREST 1,000-row cap)
     const [
       { data: prevSessions },
       { data: prevPageViews },
       { data: prevOrders },
     ] = await Promise.all([
-      supabaseAdmin
-        .from('analytics_sessions')
-        .select('session_id, visitor_id, revenue, completed_purchase, is_bot')
-        .gte('started_at', prevStartIso)
-        .lte('started_at', prevEndIso)
-        .eq('is_bot', false),
-      supabaseAdmin
-        .from('page_views')
-        .select('id, visitor_id, is_bot')
-        .gte('created_at', prevStartIso)
-        .lte('created_at', prevEndIso)
-        .eq('is_bot', false),
-      supabaseAdmin
-        .from('orders')
-        .select('id, amount_total, status')
-        .gte('created_at', prevStartIso)
-        .lte('created_at', prevEndIso)
-        .neq('status', 'cancelled'),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('analytics_sessions')
+          .select('session_id, visitor_id, revenue, completed_purchase')
+          .gte('started_at', prevStartIso)
+          .lte('started_at', prevEndIso)
+          .eq('is_bot', false)
+          .order('started_at', { ascending: true })
+          .order('session_id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('page_views')
+          .select('id, visitor_id')
+          .gte('created_at', prevStartIso)
+          .lte('created_at', prevEndIso)
+          .eq('is_bot', false)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('orders')
+          .select('id, amount_total, status')
+          .gte('created_at', prevStartIso)
+          .lte('created_at', prevEndIso)
+          .neq('status', 'cancelled')
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
     ]);
 
     // 3. Fetch Active Live Visitors (Last 5 minutes)

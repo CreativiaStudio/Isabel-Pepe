@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { parseDateRange } from '@/lib/analytics-query';
+import { parseDateRange, fetchAllRows } from '@/lib/analytics-query';
 import { GeoMetric } from '@/types/analytics';
 import { verifyAdminAuth } from '@/lib/auth-guard';
 
@@ -36,23 +36,33 @@ export async function GET(req: Request) {
     const startIso = bounds.startDate.toISOString();
     const endIso = bounds.endDate.toISOString();
 
-    // 1. Fetch Sessions and PageViews in period
+    // 1. Fetch Sessions and PageViews in period (minimal columns + paginated)
     const [
       { data: sessions, error: sessErr },
       { data: pageViews, error: pvErr },
     ] = await Promise.all([
-      supabaseAdmin
-        .from('analytics_sessions')
-        .select('*')
-        .gte('started_at', startIso)
-        .lte('started_at', endIso)
-        .eq('is_bot', false),
-      supabaseAdmin
-        .from('page_views')
-        .select('*')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .eq('is_bot', false),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('analytics_sessions')
+          .select('session_id, visitor_id, country, city, region, page_views_count, duration_seconds, completed_purchase, revenue, started_at')
+          .gte('started_at', startIso)
+          .lte('started_at', endIso)
+          .eq('is_bot', false)
+          .order('started_at', { ascending: true })
+          .order('session_id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('page_views')
+          .select('id, visitor_id, country, city, region, duration_seconds, created_at')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .eq('is_bot', false)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
     ]);
 
     if (sessErr) console.warn('Geo sessions error:', sessErr.message);

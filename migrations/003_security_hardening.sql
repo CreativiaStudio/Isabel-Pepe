@@ -71,7 +71,6 @@ SET raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb) || '{"role":"ad
 WHERE lower(email) IN (
   'sviluppo@creativiastudio.com',
   'info@isabelpepe.com',
-  'mario@isabelpepe.com',
   'mariopepe9@hotmail.it'
 );
 

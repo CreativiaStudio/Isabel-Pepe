@@ -309,7 +309,7 @@ export async function runTier1Tests(): Promise<TestRunner> {
       const fakeUuid = '00000000-0000-0000-0000-000000000000';
       const req = createMockRequest('http://localhost:3000/api/admin/messages/reply', {
         headers: {
-          'x-admin-test-auth': 'mario@isabelpepe.com',
+          'x-admin-test-auth': 'sviluppo@creativiastudio.com',
         },
         body: {
           message_id: fakeUuid,
@@ -343,7 +343,7 @@ export async function runTier1Tests(): Promise<TestRunner> {
       const replyHandler = await getAdminReplyRouteHandler();
       const req = createMockRequest('http://localhost:3000/api/admin/messages/reply', {
         headers: {
-          'x-admin-test-auth': 'mario@isabelpepe.com',
+          'x-admin-test-auth': 'sviluppo@creativiastudio.com',
         },
         body: {
           message_id: msg.id,
@@ -419,7 +419,7 @@ export async function runTier1Tests(): Promise<TestRunner> {
     await runner.test('T1.3.3: Whitelisted admin emails verification (isAdminEmail)', () => {
       assertEqual(isAdminEmail('sviluppo@creativiastudio.com'), true);
       assertEqual(isAdminEmail('info@isabelpepe.com'), true);
-      assertEqual(isAdminEmail('mario@isabelpepe.com'), true);
+      assertEqual(isAdminEmail('mario@isabelpepe.com'), false);
       assertEqual(isAdminEmail('mariopepe9@hotmail.it'), true);
       assertEqual(isAdminEmail('hacker@evil.com'), false);
       assertEqual(isAdminEmail('random_customer@gmail.com'), false);

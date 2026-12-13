@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { parseDateRange, classifyPageType, getPageTitleFromPath } from '@/lib/analytics-query';
+import { parseDateRange, classifyPageType, getPageTitleFromPath, fetchAllRows } from '@/lib/analytics-query';
 import { TopPageMetric, TopProductMetric } from '@/types/analytics';
 import { verifyAdminAuth } from '@/lib/auth-guard';
 
@@ -23,30 +23,45 @@ export async function GET(req: Request) {
     const startIso = bounds.startDate.toISOString();
     const endIso = bounds.endDate.toISOString();
 
-    // 1. Query Page Views, Sessions, Events & Products
+    // 1. Query Page Views, Sessions, Events & Products (paginated beyond 1,000-row cap)
     const [
       { data: pageViews, error: pvErr },
       { data: sessions, error: sessErr },
       { data: events, error: evErr },
       { data: products, error: prodErr },
     ] = await Promise.all([
-      supabaseAdmin
-        .from('page_views')
-        .select('id, visitor_id, session_id, path, duration_seconds, created_at, is_bot')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .eq('is_bot', false),
-      supabaseAdmin
-        .from('analytics_sessions')
-        .select('session_id, visitor_id, entry_path, exit_path, is_bounce, started_at, is_bot')
-        .gte('started_at', startIso)
-        .lte('started_at', endIso)
-        .eq('is_bot', false),
-      supabaseAdmin
-        .from('analytics_events')
-        .select('id, session_id, visitor_id, event_name, path, product_id, product_slug, product_price, quantity, order_id, created_at')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('page_views')
+          .select('id, visitor_id, session_id, path, duration_seconds, created_at')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .eq('is_bot', false)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('analytics_sessions')
+          .select('session_id, visitor_id, entry_path, exit_path, is_bounce, started_at')
+          .gte('started_at', startIso)
+          .lte('started_at', endIso)
+          .eq('is_bot', false)
+          .order('started_at', { ascending: true })
+          .order('session_id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('analytics_events')
+          .select('id, session_id, visitor_id, event_name, path, product_id, product_slug, product_price, quantity, order_id, created_at')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
       supabaseAdmin
         .from('products')
         .select('id, name, slug, price, discount_price, category, image_primary, gallery')

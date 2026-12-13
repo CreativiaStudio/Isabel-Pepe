@@ -7,7 +7,6 @@ import { supabaseAdmin } from '@/lib/supabase';
 export const ADMIN_EMAILS: readonly string[] = [
   'sviluppo@creativiastudio.com',
   'info@isabelpepe.com',
-  'mario@isabelpepe.com',
   'mariopepe9@hotmail.it',
 ] as const;
 

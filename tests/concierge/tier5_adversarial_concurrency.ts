@@ -471,7 +471,7 @@ export async function runTier5Tests(): Promise<TestRunner> {
 
       // Reply #1
       const reply1Req = createMockRequest('http://localhost:3000/api/admin/messages/reply', {
-        headers: { 'x-admin-test-auth': 'mario@isabelpepe.com' },
+        headers: { 'x-admin-test-auth': 'sviluppo@creativiastudio.com' },
         body: {
           message_id: ticketId,
           reply_text: 'Prima risposta: Abbiamo ricevuto la sua richiesta, stiamo preparando il bozzetto.',
@@ -490,7 +490,7 @@ export async function runTier5Tests(): Promise<TestRunner> {
 
       assertEqual(msgAfterReply1!.status, 'replied');
       assertEqual(msgAfterReply1!.admin_reply, 'Prima risposta: Abbiamo ricevuto la sua richiesta, stiamo preparando il bozzetto.');
-      assertEqual(msgAfterReply1!.replied_by, 'mario@isabelpepe.com');
+      assertEqual(msgAfterReply1!.replied_by, 'sviluppo@creativiastudio.com');
       assertDefined(msgAfterReply1!.replied_at);
       assertEqual(msgAfterReply1!.metadata?.client_tier, 'Diamond VIP', 'Metadata client_tier must be preserved');
       assertEqual(msgAfterReply1!.metadata?.custom_notes?.preferred_gold, 'Oro Bianco 18k', 'Nested metadata must be preserved');
@@ -551,7 +551,7 @@ Cordiali Saluti,
 Mario Pepe — Fondatore & Creative Director 💎 ✨ 💍 👑`;
 
       const req = createMockRequest('http://localhost:3000/api/admin/messages/reply', {
-        headers: { 'x-admin-test-auth': 'mario@isabelpepe.com' },
+        headers: { 'x-admin-test-auth': 'sviluppo@creativiastudio.com' },
         body: {
           message_id: ticketId,
           reply_text: luxuryReplyText,

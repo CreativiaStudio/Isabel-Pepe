@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { parseDateRange } from '@/lib/analytics-query';
+import { parseDateRange, fetchAllRows } from '@/lib/analytics-query';
 import { FunnelData } from '@/types/analytics';
 import { verifyAdminAuth } from '@/lib/auth-guard';
 
@@ -21,48 +21,69 @@ export async function GET(req: Request) {
     const startIso = bounds.startDate.toISOString();
     const endIso = bounds.endDate.toISOString();
 
-    // 1. Build Query on `analytics_sessions`
-    let sessionQuery = supabaseAdmin
-      .from('analytics_sessions')
-      .select('*')
-      .gte('started_at', startIso)
-      .lte('started_at', endIso)
-      .eq('is_bot', false);
+    // 1. Build Paginated Query on `analytics_sessions`
+    const sanitizedChannel =
+      channelParam && channelParam !== 'all'
+        ? channelParam.replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 40)
+        : '';
 
-    if (channelParam && channelParam !== 'all') {
-      const sanitizedChannel = channelParam.replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 40);
+    const { data: sessions, error: sessErr } = await fetchAllRows<any>((from, to) => {
+      let q = supabaseAdmin
+        .from('analytics_sessions')
+        .select('session_id, viewed_product, added_to_cart, started_checkout, completed_purchase, revenue, started_at')
+        .gte('started_at', startIso)
+        .lte('started_at', endIso)
+        .eq('is_bot', false)
+        .order('started_at', { ascending: true })
+        .order('session_id', { ascending: true })
+        .range(from, to);
+
       if (sanitizedChannel) {
         const cleanChannel = sanitizedChannel.toLowerCase().replace(/_/g, ' ');
-        sessionQuery = sessionQuery.or(`traffic_channel.ilike.%${cleanChannel}%,traffic_channel.ilike.%${sanitizedChannel}%`);
+        q = q.or(`traffic_channel.ilike.%${cleanChannel}%,traffic_channel.ilike.%${sanitizedChannel}%`);
       }
-    }
-
-    const { data: sessions, error: sessErr } = await sessionQuery;
+      return q;
+    });
     if (sessErr) console.warn('Funnel sessions query error:', sessErr.message);
 
-    // Also fetch page_views, events, and orders in period for fallback or cross-validation
+    // Also fetch minimal columns of page_views, events, and orders in period (paginated)
     const [
       { data: pageViews },
       { data: events },
       { data: orders },
     ] = await Promise.all([
-      supabaseAdmin
-        .from('page_views')
-        .select('*')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .eq('is_bot', false),
-      supabaseAdmin
-        .from('analytics_events')
-        .select('*')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso),
-      supabaseAdmin
-        .from('orders')
-        .select('*')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .neq('status', 'cancelled'),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('page_views')
+          .select('id, visitor_id, path, created_at')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .eq('is_bot', false)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('analytics_events')
+          .select('id, visitor_id, event_name, created_at')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('orders')
+          .select('id, amount_total, created_at, status')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .neq('status', 'cancelled')
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
     ]);
 
     const safeSessions = sessions || [];

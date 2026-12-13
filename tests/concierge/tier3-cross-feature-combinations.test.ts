@@ -75,7 +75,7 @@ export async function runTier3Tests(): Promise<TestRunner> {
       const replyHandler = await getAdminReplyRouteHandler();
       const replyReq = createMockRequest('http://localhost:3000/api/admin/messages/reply', {
         headers: {
-          'x-admin-test-auth': 'mario@isabelpepe.com',
+          'x-admin-test-auth': 'sviluppo@creativiastudio.com',
         },
         body: {
           message_id: ticketId,

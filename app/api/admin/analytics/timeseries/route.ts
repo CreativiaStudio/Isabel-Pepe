@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { parseDateRange } from '@/lib/analytics-query';
+import { parseDateRange, fetchAllRows } from '@/lib/analytics-query';
 import { TimeSeriesPoint } from '@/types/analytics';
 import { verifyAdminAuth } from '@/lib/auth-guard';
 
@@ -20,36 +20,56 @@ export async function GET(req: Request) {
     const startIso = bounds.startDate.toISOString();
     const endIso = bounds.endDate.toISOString();
 
-    // 1. Fetch data across tables within range
+    // 1. Fetch data across tables within range (paginated beyond 1,000-row cap)
     const [
       { data: sessions, error: sessionsErr },
       { data: pageViews, error: pvErr },
       { data: events, error: eventsErr },
       { data: orders, error: ordersErr },
     ] = await Promise.all([
-      supabaseAdmin
-        .from('analytics_sessions')
-        .select('session_id, visitor_id, started_at, duration_seconds, viewed_product, added_to_cart, completed_purchase, revenue, is_bot')
-        .gte('started_at', startIso)
-        .lte('started_at', endIso)
-        .eq('is_bot', false),
-      supabaseAdmin
-        .from('page_views')
-        .select('id, visitor_id, path, created_at, is_bot')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .eq('is_bot', false),
-      supabaseAdmin
-        .from('analytics_events')
-        .select('id, session_id, visitor_id, event_name, path, created_at')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso),
-      supabaseAdmin
-        .from('orders')
-        .select('id, amount_total, created_at, status')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .neq('status', 'cancelled'),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('analytics_sessions')
+          .select('session_id, visitor_id, started_at, duration_seconds, viewed_product, added_to_cart, completed_purchase, revenue')
+          .gte('started_at', startIso)
+          .lte('started_at', endIso)
+          .eq('is_bot', false)
+          .order('started_at', { ascending: true })
+          .order('session_id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('page_views')
+          .select('id, visitor_id, path, created_at')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .eq('is_bot', false)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('analytics_events')
+          .select('id, session_id, visitor_id, event_name, path, created_at')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllRows<any>((from, to) =>
+        supabaseAdmin
+          .from('orders')
+          .select('id, amount_total, created_at, status')
+          .gte('created_at', startIso)
+          .lte('created_at', endIso)
+          .neq('status', 'cancelled')
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
     ]);
 
     if (sessionsErr) console.warn('Timeseries sessions error:', sessionsErr.message);

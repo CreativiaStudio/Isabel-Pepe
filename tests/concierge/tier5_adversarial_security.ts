@@ -735,7 +735,7 @@ export async function runTier5Tests(): Promise<TestRunner> {
       for (const badId of invalidIds) {
         const req = createMockRequest('http://localhost:3000/api/admin/messages/reply', {
           headers: {
-            'x-admin-test-auth': 'mario@isabelpepe.com',
+            'x-admin-test-auth': 'sviluppo@creativiastudio.com',
           },
           body: {
             message_id: badId,
@@ -755,7 +755,7 @@ export async function runTier5Tests(): Promise<TestRunner> {
       for (const emptyReply of emptyReplies) {
         const req = createMockRequest('http://localhost:3000/api/admin/messages/reply', {
           headers: {
-            'x-admin-test-auth': 'mario@isabelpepe.com',
+            'x-admin-test-auth': 'sviluppo@creativiastudio.com',
           },
           body: {
             message_id: '00000000-0000-0000-0000-000000000000',

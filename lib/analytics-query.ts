@@ -86,8 +86,58 @@ export function formatRomeLabel(d: Date, mode: 'hour' | 'day' | 'full' = 'day'):
 }
 
 /**
+ * Compute exact UTC Date for 00:00:00 local Europe/Rome time on a given calendar day
+ * (handles CET UTC+1 and CEST UTC+2 transitions automatically).
+ */
+export function romeMidnightUtc(year: number, monthIndex: number, day: number): Date {
+  const norm = new Date(Date.UTC(year, monthIndex, day, 0, 0, 0));
+  const y = norm.getUTCFullYear();
+  const m = norm.getUTCMonth();
+  const d = norm.getUTCDate();
+  const targetMs = Date.UTC(y, m, d, 0, 0, 0);
+
+  let utcMs = targetMs - 3600 * 1000;
+  for (let i = 0; i < 2; i++) {
+    const p = getRomeTimeParts(new Date(utcMs));
+    const shownMs = Date.UTC(p.year, p.month, p.day, p.hour, p.minute, 0);
+    utcMs += targetMs - shownMs;
+  }
+  return new Date(utcMs);
+}
+
+/**
+ * Fetches all PostgREST rows beyond the default 1,000-row API cap.
+ */
+export async function fetchAllRows<T = any>(
+  buildPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  maxRows = 25000
+): Promise<{ data: T[]; error: { message: string } | null }> {
+  const pageSize = 1000;
+  const all: T[] = [];
+  let from = 0;
+
+  while (all.length < maxRows) {
+    const to = Math.min(from + pageSize - 1, maxRows - 1);
+    const { data, error } = await buildPage(from, to);
+    if (error) {
+      return { data: all, error };
+    }
+    if (!data || data.length === 0) {
+      break;
+    }
+    all.push(...data);
+    if (data.length < pageSize) {
+      break;
+    }
+    from += pageSize;
+  }
+
+  return { data: all, error: null };
+}
+
+/**
  * Parses user range string into robust start, end, previous start, previous end bounds,
- * with hourly/daily bucketing in Europe/Rome local time.
+ * with hourly/daily bucketing in Europe/Rome local time (DST-safe CET/CEST).
  */
 export function parseDateRange(
   rangeParam?: string | null,
@@ -96,76 +146,64 @@ export function parseDateRange(
 ): DateRangeBounds {
   const now = new Date();
   const range = (rangeParam || 'today').toLowerCase() as DateRangeKey;
+  const rome = getRomeTimeParts(now);
 
   let startDate: Date;
-  let endDate: Date = now;
+  let endDate: Date = new Date(romeMidnightUtc(rome.year, rome.month, rome.day + 1).getTime() - 1);
   let prevStartDate: Date;
   let prevEndDate: Date;
   let isHourly = false;
 
   if (range === 'today') {
     isHourly = true;
-    // Start of today in Rome
-    const rome = getRomeTimeParts(now);
-    const startOfTodayMs = Date.UTC(rome.year, rome.month, rome.day, 0, 0, 0) - 2 * 3600 * 1000; // Approx UTC offset for Rome (CEST +2)
-    startDate = new Date(startOfTodayMs);
-    endDate = new Date(startOfTodayMs + 24 * 3600 * 1000 - 1);
-
-    // Prev period: Yesterday
-    prevStartDate = new Date(startDate.getTime() - 24 * 3600 * 1000);
-    prevEndDate = new Date(endDate.getTime() - 24 * 3600 * 1000);
+    startDate = romeMidnightUtc(rome.year, rome.month, rome.day);
+    prevStartDate = romeMidnightUtc(rome.year, rome.month, rome.day - 1);
+    prevEndDate = new Date(startDate.getTime() - 1);
   } else if (range === '7d') {
     isHourly = false;
-    startDate = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
-    prevStartDate = new Date(startDate.getTime() - 7 * 24 * 3600 * 1000);
+    startDate = romeMidnightUtc(rome.year, rome.month, rome.day - 6);
+    prevStartDate = romeMidnightUtc(rome.year, rome.month, rome.day - 13);
     prevEndDate = new Date(startDate.getTime() - 1);
   } else if (range === '30d') {
     isHourly = false;
-    startDate = new Date(now.getTime() - 30 * 24 * 3600 * 1000);
-    prevStartDate = new Date(startDate.getTime() - 30 * 24 * 3600 * 1000);
+    startDate = romeMidnightUtc(rome.year, rome.month, rome.day - 29);
+    prevStartDate = romeMidnightUtc(rome.year, rome.month, rome.day - 59);
     prevEndDate = new Date(startDate.getTime() - 1);
   } else if (range === 'month') {
     isHourly = false;
-    const rome = getRomeTimeParts(now);
-    const startOfMonthMs = Date.UTC(rome.year, rome.month, 1, 0, 0, 0) - 2 * 3600 * 1000;
-    startDate = new Date(startOfMonthMs);
+    startDate = romeMidnightUtc(rome.year, rome.month, 1);
 
     const prevMonthYear = rome.month === 0 ? rome.year - 1 : rome.year;
     const prevMonthIndex = rome.month === 0 ? 11 : rome.month - 1;
-    const startOfPrevMonthMs = Date.UTC(prevMonthYear, prevMonthIndex, 1, 0, 0, 0) - 2 * 3600 * 1000;
-    prevStartDate = new Date(startOfPrevMonthMs);
-    prevEndDate = new Date(startOfPrevMonthMs + (startDate.getTime() - startOfMonthMs));
+    prevStartDate = romeMidnightUtc(prevMonthYear, prevMonthIndex, 1);
+    prevEndDate = romeMidnightUtc(prevMonthYear, prevMonthIndex, rome.day + 1);
+    prevEndDate = new Date(Math.min(prevEndDate.getTime() - 1, startDate.getTime() - 1));
   } else if (range === 'all') {
     isHourly = false;
-    startDate = new Date('2024-01-01T00:00:00.000Z');
-    prevStartDate = new Date('2023-01-01T00:00:00.000Z');
-    prevEndDate = new Date('2023-12-31T23:59:59.999Z');
+    startDate = romeMidnightUtc(2024, 0, 1);
+    prevStartDate = romeMidnightUtc(2023, 0, 1);
+    prevEndDate = new Date(romeMidnightUtc(2024, 0, 1).getTime() - 1);
   } else if (range === 'custom' || fromParam) {
-    startDate = fromParam ? new Date(fromParam) : new Date(now.getTime() - 7 * 24 * 3600 * 1000);
+    startDate = fromParam ? new Date(fromParam) : romeMidnightUtc(rome.year, rome.month, rome.day - 6);
     endDate = toParam ? new Date(toParam) : now;
-    if (isNaN(startDate.getTime())) startDate = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
+    if (isNaN(startDate.getTime())) startDate = romeMidnightUtc(rome.year, rome.month, rome.day - 6);
     if (isNaN(endDate.getTime())) endDate = now;
 
-    const duration = endDate.getTime() - startDate.getTime();
+    const duration = Math.max(0, endDate.getTime() - startDate.getTime());
     isHourly = duration <= 24 * 3600 * 1000;
     prevStartDate = new Date(startDate.getTime() - duration);
     prevEndDate = new Date(startDate.getTime() - 1);
   } else {
-    // Default 7d
     isHourly = false;
-    startDate = new Date(now.getTime() - 7 * 24 * 3600 * 1000);
-    prevStartDate = new Date(startDate.getTime() - 7 * 24 * 3600 * 1000);
+    startDate = romeMidnightUtc(rome.year, rome.month, rome.day - 6);
+    prevStartDate = romeMidnightUtc(rome.year, rome.month, rome.day - 13);
     prevEndDate = new Date(startDate.getTime() - 1);
   }
 
-  // Generate slots
+  // Generate slots aligned to Europe/Rome hours/calendar days
   const timeSlots: Array<{ timestamp: string; label: string; start: Date; end: Date }> = [];
 
   if (isHourly) {
-    // 24 hourly buckets
-    const startOfBase = new Date(startDate);
-    startOfBase.setMinutes(0, 0, 0);
-
     for (let h = 0; h < 24; h++) {
       const slotStart = new Date(startDate.getTime() + h * 3600 * 1000);
       const slotEnd = new Date(slotStart.getTime() + 3600 * 1000 - 1);
@@ -178,11 +216,14 @@ export function parseDateRange(
       });
     }
   } else {
-    // Daily buckets
-    const diffDays = Math.max(1, Math.ceil((endDate.getTime() - startDate.getTime()) / (24 * 3600 * 1000)));
-    for (let d = 0; d < diffDays; d++) {
-      const slotStart = new Date(startDate.getTime() + d * 24 * 3600 * 1000);
-      const slotEnd = new Date(slotStart.getTime() + 24 * 3600 * 1000 - 1);
+    const startRome = getRomeTimeParts(startDate);
+    for (let d = 0; d < 2000; d++) {
+      const slotStart = romeMidnightUtc(startRome.year, startRome.month, startRome.day + d);
+      if (slotStart.getTime() > endDate.getTime()) {
+        break;
+      }
+      const nextMidnight = romeMidnightUtc(startRome.year, startRome.month, startRome.day + d + 1);
+      const slotEnd = new Date(nextMidnight.getTime() - 1);
       const label = formatRomeLabel(slotStart, 'day');
       timeSlots.push({
         timestamp: slotStart.toISOString(),

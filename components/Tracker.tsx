@@ -120,35 +120,37 @@ export default function Tracker() {
   const sessionIdRef = useRef<string>('');
   const consentIdRef = useRef<string | null>(null);
   const analyticsAllowedRef = useRef<boolean>(false);
+  const ephemeralVisitorIdRef = useRef<string>('');
+  const ephemeralSessionIdRef = useRef<string>('');
+  const lastTrackedPathRef = useRef<string>('');
 
-  // 1. Initial Setup on Mount: Referrer & Consent Listener (NEVER sets cookies or tracks before GDPR analytics consent)
+  const ensureEphemeralIds = () => {
+    if (!ephemeralVisitorIdRef.current) {
+      const rand =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      ephemeralVisitorIdRef.current = `anon_${rand}`;
+    }
+    if (!ephemeralSessionIdRef.current) {
+      const rand =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      ephemeralSessionIdRef.current = `asid_${rand}`;
+    }
+    return {
+      vid: ephemeralVisitorIdRef.current,
+      sid: ephemeralSessionIdRef.current,
+    };
+  };
+
+  // 1. Initial Setup on Mount: Referrer & Consent Listener (NEVER writes cookies or storage before GDPR analytics consent)
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const rawReferrer = document.referrer || '';
     initialReferrerRef.current = rawReferrer;
-
-    // Session-scoped landing attribution (no persistent cookies)
-    const searchObj: Record<string, string> = {};
-    if (searchParams) {
-      searchParams.forEach((value, key) => {
-        searchObj[key] = value;
-      });
-    }
-
-    const cachedAttribution = getSessionAttribution();
-    const refHost = extractReferrerHost(rawReferrer);
-    const hasExternalReferrer = Boolean(rawReferrer && !isInternalDomain(refHost));
-    const hasUtms = Object.keys(searchObj).some((k) =>
-      ['utm_source', 'utm_medium', 'utm_campaign', 'gclid', 'fbclid', 'ttclid'].includes(k.toLowerCase())
-    );
-    const ua = navigator.userAgent || '';
-    const isSocialApp = /musical_ly|tiktok|bytelocale|bytedance|trill|instagram|fban|fbav/i.test(ua);
-
-    if (!cachedAttribution || hasExternalReferrer || hasUtms || (isSocialApp && cachedAttribution.traffic_channel === 'Direct')) {
-      const attribution = classifyAttribution(rawReferrer, searchObj, ua);
-      storeSessionAttribution(attribution);
-    }
 
     const syncConsentState = (allowed: boolean, newConsentId?: string | null) => {
       analyticsAllowedRef.current = allowed;
@@ -158,6 +160,26 @@ export default function Tracker() {
         consentIdRef.current = newConsentId;
       }
       if (allowed) {
+        const searchObj: Record<string, string> = {};
+        if (searchParams) {
+          searchParams.forEach((value, key) => {
+            searchObj[key] = value;
+          });
+        }
+        const cachedAttribution = getSessionAttribution();
+        const refHost = extractReferrerHost(rawReferrer);
+        const hasExternalReferrer = Boolean(rawReferrer && !isInternalDomain(refHost));
+        const hasUtms = Object.keys(searchObj).some((k) =>
+          ['utm_source', 'utm_medium', 'utm_campaign', 'gclid', 'fbclid', 'ttclid'].includes(k.toLowerCase())
+        );
+        const ua = navigator.userAgent || '';
+        const isSocialApp = /musical_ly|tiktok|bytelocale|bytedance|trill|instagram|fban|fbav/i.test(ua);
+
+        if (!cachedAttribution || hasExternalReferrer || hasUtms || (isSocialApp && cachedAttribution.traffic_channel === 'Direct')) {
+          const attribution = classifyAttribution(rawReferrer, searchObj, ua);
+          storeSessionAttribution(attribution);
+        }
+
         const vid = getOrCreateVisitorId();
         const { sessionId: sid } = getOrCreateSessionId();
         setVisitorId(vid);
@@ -170,14 +192,14 @@ export default function Tracker() {
     };
 
     const initialAllowed = hasAnalyticsConsent();
-    const savedConsentId = localStorage.getItem(STORAGE_KEYS.CONSENT_ID);
+    const savedConsentId = initialAllowed ? localStorage.getItem(STORAGE_KEYS.CONSENT_ID) : null;
     syncConsentState(initialAllowed, savedConsentId);
 
     const handleConsentEvent = (e: CustomEvent<{ consentId?: string; categories?: { analytics?: boolean } }>) => {
       const allowed = typeof e.detail?.categories?.analytics === 'boolean'
         ? e.detail.categories.analytics
         : hasAnalyticsConsent();
-      syncConsentState(allowed, e.detail?.consentId || localStorage.getItem(STORAGE_KEYS.CONSENT_ID));
+      syncConsentState(allowed, allowed ? (e.detail?.consentId || localStorage.getItem(STORAGE_KEYS.CONSENT_ID)) : null);
     };
 
     window.addEventListener('isabel_cookie_consent', handleConsentEvent as EventListener);
@@ -254,11 +276,10 @@ export default function Tracker() {
     };
   }, []);
 
-  // 4. Send Page View on Route Change (strictly ONLY after GDPR analytics consent)
+  // 4. Send First-Party Page View on Route Change (cookieless RAM-only IDs before GDPR consent; persistent IDs only after consent)
   useEffect(() => {
     if (
       typeof window === 'undefined' ||
-      !analyticsAllowed ||
       !pathname ||
       isAdminOrAutomatedClient() ||
       isExcludedPath(pathname)
@@ -266,27 +287,38 @@ export default function Tracker() {
       return;
     }
 
-    // Send previous page exit duration if transitioning within SPA
-    if (currentPathRef.current && currentPathRef.current !== pathname) {
-      sendExitBeacon();
-    }
-
-    // Reset page timer for the new view
-    pageStartTimeRef.current = Date.now();
-
-    // Ensure session IDs are fresh and active
-    const vid = visitorId || getOrCreateVisitorId();
-    const { sessionId: sid } = getOrCreateSessionId();
-
-    setVisitorId(vid);
-    setSessionId(sid);
-    visitorIdRef.current = vid;
-    sessionIdRef.current = sid;
-
     // Build full path including query parameters
     const queryString = searchParams?.toString() ? `?${searchParams.toString()}` : '';
     const fullPath = `${pathname}${queryString}`;
+
+    // Resolve active IDs: persistent only when consented, RAM-only ephemeral otherwise
+    const activeIds = analyticsAllowed
+      ? {
+          vid: visitorId || getOrCreateVisitorId(),
+          sid: sessionId || getOrCreateSessionId().sessionId,
+        }
+      : ensureEphemeralIds();
+
+    if (analyticsAllowed) {
+      if (!visitorId) setVisitorId(activeIds.vid);
+      if (!sessionId) setSessionId(activeIds.sid);
+      visitorIdRef.current = activeIds.vid;
+      sessionIdRef.current = activeIds.sid;
+    }
+
+    // Prevent duplicate pageview on same URL when consent state upgrades mid-page
+    if (lastTrackedPathRef.current === fullPath) {
+      return;
+    }
+
+    // Send previous page exit duration if transitioning within SPA (consented users only)
+    if (analyticsAllowed && currentPathRef.current && currentPathRef.current !== fullPath) {
+      sendExitBeacon();
+    }
+
+    lastTrackedPathRef.current = fullPath;
     currentPathRef.current = fullPath;
+    pageStartTimeRef.current = Date.now();
 
     // Extract search params object
     const searchParamsObj: Record<string, string> = {};
@@ -296,18 +328,22 @@ export default function Tracker() {
       });
     }
 
-    // Active referrer (uses document.referrer or cached initial referrer)
+    // Active referrer & consent (never touch localStorage before consent)
     const activeReferrer = document.referrer || initialReferrerRef.current || null;
-    const activeConsentId = consentId || localStorage.getItem(STORAGE_KEYS.CONSENT_ID) || null;
-    consentIdRef.current = activeConsentId;
+    const activeConsentId = analyticsAllowed
+      ? consentId || localStorage.getItem(STORAGE_KEYS.CONSENT_ID) || null
+      : null;
+    if (analyticsAllowed) {
+      consentIdRef.current = activeConsentId;
+    }
 
     const telemetry = gatherClientTelemetry();
 
     // Construct full TrackPayload
     const payload: TrackPayload = {
       path: fullPath,
-      visitorId: vid,
-      sessionId: sid,
+      visitorId: activeIds.vid,
+      sessionId: activeIds.sid,
       consentId: activeConsentId,
       referrer: activeReferrer,
       searchParams: searchParamsObj,
@@ -326,7 +362,9 @@ export default function Tracker() {
     })
       .then((res) => res.json())
       .then(() => {
-        updateSessionActivity();
+        if (analyticsAllowedRef.current) {
+          updateSessionActivity();
+        }
       })
       .catch((err) => {
         // Fail silently in production, avoid disrupting user experience
@@ -334,7 +372,7 @@ export default function Tracker() {
           console.warn('Analytics tracking warning:', err);
         }
       });
-  }, [pathname, searchParams, visitorId, consentId, analyticsAllowed]);
+  }, [pathname, searchParams, visitorId, sessionId, consentId, analyticsAllowed]);
 
   return null; // Invisible analytics agent
 }
